@@ -2,20 +2,26 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Responses\ApiFormatResponse;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
+use Illuminate\Support\Facades\Auth;
 
 class Authenticate extends Middleware
 {
-    /**
-     * Get the path the user should be redirected to when they are not authenticated.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return string|null
-     */
-    protected function redirectTo($request)
+    public function handle($request, \Closure $next, ...$guards)
     {
-        if (! $request->expectsJson()) {
-            return route('login');
+        $path=$request->path();
+        if (!in_array($path,$this->except)){
+            if (!Auth::guard()->check()) {
+                return ApiFormatResponse::NoLogin();
+            }
         }
+
+        return $next($request);
     }
+
+
+    protected $except=[
+        'api/auth/login'
+    ];
 }
