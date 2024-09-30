@@ -25,7 +25,7 @@ class ApiFormatResponse
     }
 
 
-    public static function noPermissions($message = '无权限', $statusCode = 403, $errors = []): JsonResponse
+    public static function noPermissions($message = '无权限'): JsonResponse
     {
         return response()->json([
             'code' => 3,

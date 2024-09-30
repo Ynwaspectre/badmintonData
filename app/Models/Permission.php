@@ -65,4 +65,30 @@ class Permission extends Model
             }
         }
     }
+
+    public function roles()
+    {
+        return $this->belongsToMany(Role::class, 'permission_role', 'permission_id', 'role_id');
+    }
+
+    public function getEnableAttribute($value)
+    {
+        return $value == 1;
+    }
+
+    public function setEnableAttribute($value)
+    {
+        $this->attributes['enable'] = $value ? 1 : 0;
+    }
+
+
+    public function getShowAttribute($value)
+    {
+        return $value == 1;
+    }
+
+    public function setShowAttribute($value)
+    {
+        $this->attributes['show'] = $value ? 1 : 0;
+    }
 }

@@ -3,19 +3,14 @@
 namespace App\Models;
 
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Hash;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 
 class User extends Authenticatable implements JWTSubject
 {
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
-    protected $fillable = [
-        'password',
-    ];
+    use HasFactory;
 
     /**
      * The attributes that should be hidden for serialization.
@@ -39,6 +34,34 @@ class User extends Authenticatable implements JWTSubject
     public function role()
     {
         return $this->belongsTo(Role::class);
+    }
+
+    protected $fillable = [
+        'username',
+        'password',
+        'realname',
+        'role_id',
+        'work_code',
+        'gender',
+        'avatar_url',
+        'enable',
+        'last_login_time',
+    ];
+
+
+    public function setPasswordAttribute($value)
+    {
+        $this->attributes['password'] = Hash::make($value);
+    }
+
+    public function getEnableAttribute($value)
+    {
+        return $value == 1;
+    }
+
+    public function setEnableAttribute($value)
+    {
+        $this->attributes['enable'] = $value ? 1 : 0;
     }
 
     public function getJWTIdentifier()

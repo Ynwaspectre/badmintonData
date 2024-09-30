@@ -15,7 +15,8 @@ class Role extends  Model
      * @var array<int, string>
      */
     protected $fillable = [
-
+        'name',
+        'code'
     ];
 
     /**
@@ -27,4 +28,19 @@ class Role extends  Model
 
     ];
 
+
+    public function getEnableAttribute($value)
+    {
+        return $value == 1;
+    }
+
+    public function setEnableAttribute($value)
+    {
+        $this->attributes['enable'] = $value ? 1 : 0;
+    }
+
+    public function permissions()
+    {
+        return $this->belongsToMany(Permission::class, 'permission_role', 'role_id', 'permission_id');
+    }
 }
