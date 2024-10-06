@@ -1,0 +1,74 @@
+<?php
+
+
+
+// app/Http/Controllers/FileController.php
+namespace App\Http\Controllers\API\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiFormatResponse;
+use App\Models\File;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+
+class FileController extends Controller
+{
+    public function upload(Request $request)
+    {
+        $messages = [
+            'file.required' => '请上传文件',
+            'file.file' => '上传的必须是文件',
+            'file.mimes' => '只支持 jpeg, png, jpg, gif, pdf, docx, xlsx, txt 格式的文件',
+            'file.max' => '文件大小不能超过 2048KB',
+        ];
+
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|mimes:jpeg,png,jpg,gif,pdf,docx,xlsx,txt|max:2048',
+        ], $messages);
+
+        if ($validator->fails()) {
+            return ApiFormatResponse::error($validator->errors()->all());
+        }
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+
+            // 生成唯一的文件名
+            $filename = date('YmdHis') . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+
+            // 存储文件
+            $path = $file->storeAs('public/files', $filename);
+
+            // 获取文件的 MIME 类型
+            $mime_type = $file->getMimeType();
+
+            // 存储文件信息到数据库
+            $fileModel = new File();
+            $fileModel->user_id = auth()->id(); // 假设用户已经登录
+            $fileModel->original_name = $file->getClientOriginalName();
+            $fileModel->stored_name = $filename;
+            $fileModel->file_path =  $path;
+            $fileModel->mime_type = $mime_type;
+            $fileModel->extension = $file->getClientOriginalExtension();
+            $fileModel->size = $file->getSize();
+            $fileModel->upload_time = now();
+            $fileModel->status = 1;
+            $fileModel->is_image = in_array($mime_type, ['image/jpeg', 'image/png', 'image/gif']) ? 1 : 0;
+            $fileModel->save();
+
+            $fileInfo = [
+                'id' => $fileModel->id,
+                'original_name' => $fileModel->original_name,
+                'stored_name' => $fileModel->stored_name,
+                'file_path' =>asset(Storage::url($fileModel->file_path)),
+                'extension'=>$fileModel->extension,
+            ];
+
+
+            return ApiFormatResponse::success('上传成功',compact('fileInfo'));
+        }
+
+        return ApiFormatResponse::error('上传失败');
+    }
+}

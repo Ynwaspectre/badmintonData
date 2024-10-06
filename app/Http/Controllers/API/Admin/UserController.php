@@ -185,28 +185,22 @@ class UserController extends Controller
     public function getEnableUsers()
     {
         // 获取启用状态的用户列表
-        $users = User::where('enable', 1)->where('id','<>',1)
-            ->select(['id','realname','avatar_url'])
-            ->get();
-
-        // 创建一个数组来存储用户的名字和工作码
-        $usersWithNames = $users->keyBy('realname')->mapWithKeys(function ($user) {
-            return [$user->realname => $user->work_code];
-        });
-
-        // 创建一个数组来存储最终的用户信息
-        $processedUsers = [];
-
-        foreach ($users as $user) {
-            // 检查是否有同名用户
-            if ($usersWithNames->has($user->realname) && $usersWithNames[$user->realname] !== $user->work_code) {
-                // 如果有同名用户，添加后缀
-                $user->realname .= '【' . $user->work_code . '】';
+        // 获取启用状态的用户
+        $users = User::where('enable', 1)->where('id','<>',1)->select(['id','realname','work_code','avatar_url'])->get();
+        $realNameWorkCodeMap=[];
+        foreach ($users as  $user){
+            if (isset($realNameWorkCodeMap[$user->realname])){
+                $realNameWorkCodeMap[$user->realname][]=$user->realcode;
+            } else {
+                $realNameWorkCodeMap[$user->realname]=[$user->work_code];
             }
-            // 添加到最终数组
-            $processedUsers[] = $user;
+        }
+        foreach ($users as $user){
+            if (isset($realNameWorkCodeMap[$user->realname]) && count($realNameWorkCodeMap[$user->realname])>1){
+                $user->realname.="【{$user->work_code}】";
+            }
         }
         // 返回成功响应
-        return ApiFormatResponse::success('获取成功', ['users' => $processedUsers]);
+        return ApiFormatResponse::success('获取成功', ['users' => $users]);
     }
 }

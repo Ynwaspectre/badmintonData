@@ -26,18 +26,21 @@ Route::group([
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('refresh', [AuthController::class, 'refresh']);
     Route::post('me', [AuthController::class, 'me']);
+
 });
 
 
 Route::group([
     'middleware' => ['api', 'auth:api'],
 ], function ($router) {
+
+    Route::post('/upload', [\App\Http\Controllers\API\Admin\FileController::class, 'upload']);
+
     Route::get('user/detail', [UserController::class, 'detail']);
     Route::get('user/index', [UserController::class, 'index']);
     Route::post('user/update/{id}', [UserController::class, 'update']);
     Route::post('user/store', [UserController::class, 'store']);
     Route::get('user/getEnableUsers', [UserController::class, 'getEnableUsers']);
-
 
 
     Route::get('role/index', [\App\Http\Controllers\API\Admin\RoleController::class, 'index']);
@@ -59,4 +62,30 @@ Route::group([
     Route::post('need/type/update/{id}', [\App\Http\Controllers\API\PDM\NeedTypeController::class, 'update']);
     Route::post('need/type/store', [\App\Http\Controllers\API\PDM\NeedTypeController::class, 'store']);
     Route::post('need/type/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedTypeController::class, 'destroy']);
+    Route::get('need/type/getEnableNeedTypeList', [\App\Http\Controllers\API\PDM\NeedTypeController::class, 'getEnableNeedTypeList']);
+
+
+    Route::get('need/channel/index', [\App\Http\Controllers\API\PDM\NeedChannelController::class, 'index']);
+    Route::post('need/channel/update/{id}', [\App\Http\Controllers\API\PDM\NeedChannelController::class, 'update']);
+    Route::post('need/channel/store', [\App\Http\Controllers\API\PDM\NeedChannelController::class, 'store']);
+    Route::post('need/channel/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedChannelController::class, 'destroy']);
+    Route::get('need/channel/getNeedChannelListByTypeId', [\App\Http\Controllers\API\PDM\NeedChannelController::class, 'getNeedChannelListByTypeId']);
+
+
+
+    Route::get('need/source/index', [\App\Http\Controllers\API\PDM\NeedSourceController::class, 'index']);
+    Route::post('need/source/update/{id}', [\App\Http\Controllers\API\PDM\NeedSourceController::class, 'update']);
+    Route::post('need/source/store', [\App\Http\Controllers\API\PDM\NeedSourceController::class, 'store']);
+    Route::post('need/source/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedSourceController::class, 'destroy']);
+    Route::get('need/source/getNeedSourceListByTypeId', [\App\Http\Controllers\API\PDM\NeedSourceController::class, 'getNeedSourceListByTypeId']);
+
+
+
+
+    Route::get('need/index', [\App\Http\Controllers\API\PDM\NeedController::class, 'index']);
+
+    Route::post('need/store', [\App\Http\Controllers\API\PDM\NeedController::class, 'store']);
+    Route::post('need/update/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'update']);
+    Route::post('need/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'destroy']);
+
 });
