@@ -87,5 +87,8 @@ Route::group([
     Route::post('need/store', [\App\Http\Controllers\API\PDM\NeedController::class, 'store']);
     Route::post('need/update/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'update']);
     Route::post('need/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'destroy']);
+    Route::post('need/confirm/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'confirm']);
+    Route::post('need/reject/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'reject']);
+    Route::post('need/review/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'review']);
 
 });

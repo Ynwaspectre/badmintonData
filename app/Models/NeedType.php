@@ -75,4 +75,5 @@ class NeedType extends Model
 
         return $valueArr;
     }
+
 }

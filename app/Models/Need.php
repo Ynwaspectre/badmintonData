@@ -30,13 +30,13 @@ class Need extends Model
         'created_at',
         'confirm_time',
         'confirm_user_id',
-        'back_time',
-        'back_reason',
-        'back_user_id',
+        'reject_time',
+        'reject_reason',
+        'reject_user_id',
         'stop_time',
         'stop_user_id',
         'review_user_id',
-        'review_attachment_ids',
+        'review_file_ids',
         'review_content',
         'review_time',
         'delete_time',
@@ -75,9 +75,9 @@ class Need extends Model
     }
 
     // 定义退回人的关系
-    public function backUser()
+    public function rejectUser()
     {
-        return $this->belongsTo(User::class, 'back_user_id');
+        return $this->belongsTo(User::class, 'reject_user_id');
     }
 
     // 定义终止人的关系
@@ -126,5 +126,11 @@ class Need extends Model
     public function item_data()
     {
         return $this->hasMany(NeedItem::class, 'need_id');
+    }
+
+    // Need 模型
+    public function needLogs()
+    {
+        return $this->hasMany(NeedLog::class, 'need_id');
     }
 }

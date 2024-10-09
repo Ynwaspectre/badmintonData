@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\File;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -22,9 +23,15 @@ class FileController extends Controller
             'file.mimes' => '只支持 jpeg, png, jpg, gif, pdf, docx, xlsx, txt 格式的文件',
             'file.max' => '文件大小不能超过 2048KB',
         ];
+        $file = $request->file('file');
+        //获取file的信息
+        Log::info($file->extension());
+        $mimeType = $file->getMimeType();
+        Log::info($mimeType);
+
 
         $validator = Validator::make($request->all(), [
-            'file' => 'required|file|mimes:jpeg,png,jpg,gif,pdf,docx,xlsx,txt|max:2048',
+            'file' => 'required|file|mimes:txt,jpeg,png,jpg,gif,pdf,docx,xlsx|max:2048',
         ], $messages);
 
         if ($validator->fails()) {

@@ -3,11 +3,13 @@
 
 namespace App\Http\Controllers\API\PDM;
 
+use App\Events\NeedStatusChanged;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\File;
 use App\Models\Need;
 use App\Models\NeedItem;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,7 +30,7 @@ class NeedController extends Controller
         $user_id = $user->id;
         $query = Need::query();
         //关联needType的时候筛选
-        $query->with(['createUser', 'item_data', 'reviewUser', 'confirmUser', 'backUser', 'stopUser','needType','needChannel','needSource']);
+        $query->with(['needLogs.user', 'createUser', 'item_data', 'reviewUser', 'confirmUser', 'rejectUser', 'stopUser', 'needType', 'needChannel', 'needSource']);
 
         $query->where(function ($query1) use ($user_id) {
             $query1->whereHas('needType', function ($typeQuery) use ($user_id) {
@@ -52,6 +54,7 @@ class NeedController extends Controller
         }
         $list = $query->orderBy('created_at', 'desc')->paginate($pageSize, ['*'], 'page', $pageNo);
         // 遍历分页结果，添加 status_name 字段
+        //创建个service 把这里面的封装下
         $needs = $list->getCollection()->transform(function ($need) {
             $need->status_name = $need->status_name; // 调用访问器
             if (isset($need->item_data)) {
@@ -63,7 +66,7 @@ class NeedController extends Controller
                     //need_item里的 files_ids转换成previewFileList 包含id,name，和original_name和file_path  其中file_path 我要全路径
                     $previewFileList = [];
                     //file_ids是逗号分割的
-                    $file_ids= $item->file_ids ? explode(',', $item->file_ids) : [];
+                    $file_ids = $item->file_ids ? explode(',', $item->file_ids) : [];
 
                     foreach ($file_ids as $file_id) {
                         $file = File::find($file_id);
@@ -76,6 +79,31 @@ class NeedController extends Controller
                     $item->previewFileList = $previewFileList;
                 }
             }
+            $confirmUsers = User::whereIn('id', $need->needType->confirm_user_ids)->get()->toArray();
+            $confirmUsers = array_column($confirmUsers, 'realname');
+            $confirmUsers = implode(',', $confirmUsers);
+            $reviewUsers = User::whereIn('id', $need->needType->review_user_ids)->get()->toArray();
+            $reviewUsers = array_column($reviewUsers, 'realname');
+            $reviewUsers = implode(',', $reviewUsers);
+            $need->confirmUsers = $confirmUsers;
+            $need->reviewUsers = $reviewUsers;
+
+            $need->reviewFileList = [];
+            if ($need->review_file_ids) {
+                $reviewFileList = [];
+                $reviewFile_ids = explode(',', $need->review_file_ids);
+                foreach ($reviewFile_ids as $file_id) {
+                    $file = File::find($file_id);
+                    $reviewFileList[] = [
+                        'id' => $file->id,
+                        'name' => $file->original_name,
+                        'url' => asset(Storage::url($file->file_path)),
+                        'extension'=>$file->extension
+                    ];
+                }
+                $need->reviewFileList = $reviewFileList;
+            }
+
             return $need;
         });
 
@@ -85,17 +113,6 @@ class NeedController extends Controller
         return ApiFormatResponse::success('获取成功', compact('pageData', 'total'));
     }
 
-    /**
-     * 显示特定需求
-     */
-    public function show($id)
-    {
-        $need = Need::find($id);
-        if (!$need) {
-            return ApiFormatResponse::error('Not found', [], 404);
-        }
-        return ApiFormatResponse::success('获取成功', ['data' => $need]);
-    }
 
     /**
      * 创建新的需求
@@ -111,7 +128,7 @@ class NeedController extends Controller
             'target_date' => 'required|integer',
             'brand' => 'required|string|max:255',
             'item_data' => 'sometimes|array',
-            'description'=>'sometimes|string',
+            'description' => 'sometimes|nullable|string',
             // 添加其他字段的验证规则...
         ];
 
@@ -194,6 +211,7 @@ class NeedController extends Controller
             return ApiFormatResponse::error($e->getMessage());
         }
         DB::commit();
+        event(new NeedStatusChanged($need->id, $user->id, '创建'));
         return ApiFormatResponse::success('添加成功', ['data' => $need]);
     }
 
@@ -202,6 +220,7 @@ class NeedController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $user = auth()->user();
         $need = Need::findOrFail($id);
 
         $rules = [
@@ -212,7 +231,7 @@ class NeedController extends Controller
             'need_source_id' => 'sometimes|required|integer',
             'create_user_id' => 'sometimes|required|integer',
             'target_date' => 'sometimes|required|integer',
-            'description'=>'sometimes|string',
+            'description' => 'sometimes|nullable|string',
             'item_data' => 'sometimes|array',
             'brand' => 'sometimes|required|string|max:255',
             'status' => 'sometimes|required|integer',
@@ -256,10 +275,15 @@ class NeedController extends Controller
             if (empty($ida['target_description'])) {
                 return ApiFormatResponse::error("第{$index}行子数据请填写需求完成目标");
             }
-
         }
+        $reCommit = false;//是否是退回的重新提交
         try {
             DB::beginTransaction();
+            if ($validatorData['status'] == -1) {
+                $reCommit = true;
+                // 退回的重新提交
+                $validatorData['status'] = 0;
+            }
             $need->update($validatorData);
             //为每个item_data 增加一个属性id =$need->id
             $item_data = array_map(function ($item) use ($id) {
@@ -278,8 +302,9 @@ class NeedController extends Controller
             return ApiFormatResponse::error($e->getMessage());
         }
         DB::commit();
-
-
+        if ($reCommit) {
+            event(new NeedStatusChanged($id, $user->id, '重新提交'));
+        }
         return ApiFormatResponse::success('更新成功', ['data' => $need]);
     }
 
@@ -309,7 +334,77 @@ class NeedController extends Controller
     //需求有 确认  驳回  评审  3个方法 帮我写下  3个方法的逻辑
     public function confirm($id)
     {
+        $user = auth()->user();
+        $need = Need::with('needType')->findOrFail($id);
 
+        $confirmUserIds = $need->needType->confirm_user_ids;
+        if (!in_array($user->id, $confirmUserIds)) {
+            return ApiFormatResponse::error('您没有确认的权限');
+        }
+        if ($need->status != 0) {
+            return ApiFormatResponse::error('该需求状态不支持确认');
+        }
+        $need->update(['status' => 1, 'confirm_time' => time(), 'confirm_user_id' => $user->id]);
+
+        event(new NeedStatusChanged($id, $user->id, '确认'));
+
+        return ApiFormatResponse::success('确认成功');
+    }
+
+    //驳回 还有个参数reason 驳回原因
+    public function reject(Request $request, $id)
+    {
+        $user = auth()->user();
+        $need = Need::with('needType')->findOrFail($id);
+        $confirmUserIds = $need->needType->confirm_user_ids;
+        $reason = $request->input('reason');
+        if (!in_array($user->id, $confirmUserIds)) {
+            return ApiFormatResponse::error('您没有驳回的权限');
+        }
+        if ($need->status != 0) {
+            return ApiFormatResponse::error('该需求状态不支持驳回');
+        }
+        $need->update(['status' => -1, 'reject_time' => time(), 'reject_user_id' => $user->id, 'reject_reason' => $reason]);
+
+        event(new NeedStatusChanged($id, $user->id, '驳回'));
+
+        return ApiFormatResponse::success('驳回成功');
+    }
+
+
+    public function review(Request $request, $id)
+    {
+
+        $user = auth()->user();
+        $need = Need::with('needType')->findOrFail($id);
+        $reviewUserIds = $need->needType->review_user_ids;
+        if (!in_array($user->id, $reviewUserIds)) {
+            return ApiFormatResponse::error('您没有评审的权限');
+        }
+
+        $reviewFileList = $request->input('fileList', []);
+        $reviewContent = $request->input('review_content');
+        $reviewStatus = $request->input('review_status');
+
+        //取出$reviewFileList里的id组成$review_file_ids  用逗号分隔
+        $reviewFileList = array_column($reviewFileList, 'id');
+        $reviewFileIds = implode(',', $reviewFileList);
+        if ($need->status != 1) {
+            return ApiFormatResponse::error('该需求状态不支持评审');
+        }
+        if ($reviewStatus == 1) {
+            //通过
+            $need->update(['status' => 2, 'review_time' => time(), 'review_user_id' => $user->id, 'review_content' => $reviewContent, 'review_file_ids' => $reviewFileIds]);
+            $message = '评审通过';
+            event(new NeedStatusChanged($id, $user->id, $message));
+        } else {
+            //终止需求
+            $need->update(['status' => -2, 'stop_time' => time(), 'stop_user_id' => $user->id, 'review_content' => $reviewContent, 'review_file_ids' => $reviewFileList]);
+            $message = '终止';
+            event(new NeedStatusChanged($id, $user->id, $message));
+        }
+
+        return ApiFormatResponse::success($message);
 
     }
 }

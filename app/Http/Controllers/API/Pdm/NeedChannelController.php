@@ -59,7 +59,7 @@ class NeedChannelController extends Controller
             'need_type_id' => 'required|integer',
             'code' => 'required|string|max:255|unique:need_channel,code',
             'name' => 'required|string|max:255|unique:need_channel,name',
-            'description' => 'sometimes|string|max:255',
+            'description' => 'sometimes|nullable|string',
             'enable' => 'required|boolean',
         ];
 
@@ -96,7 +96,7 @@ class NeedChannelController extends Controller
             'need_type_id' => 'sometimes|required|integer',
             'code' => 'sometimes|required|string|max:255|unique:need_channel,code,' . $id,
             'name' => 'sometimes|required|string|max:255|unique:need_channel,name,' . $id,
-            'description' => 'sometimes|required|string|max:255',
+            'description' => 'sometimes|nullable|string',
             'enable' => 'sometimes|boolean',
         ];
 

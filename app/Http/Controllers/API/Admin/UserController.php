@@ -187,20 +187,7 @@ class UserController extends Controller
         // 获取启用状态的用户列表
         // 获取启用状态的用户
         $users = User::where('enable', 1)->where('id','<>',1)->select(['id','realname','work_code','avatar_url'])->get();
-        $realNameWorkCodeMap=[];
-        foreach ($users as  $user){
-            if (isset($realNameWorkCodeMap[$user->realname])){
-                $realNameWorkCodeMap[$user->realname][]=$user->realcode;
-            } else {
-                $realNameWorkCodeMap[$user->realname]=[$user->work_code];
-            }
-        }
-        foreach ($users as $user){
-            if (isset($realNameWorkCodeMap[$user->realname]) && count($realNameWorkCodeMap[$user->realname])>1){
-                $user->realname.="【{$user->work_code}】";
-            }
-        }
-        // 返回成功响应
+        //处理重名用户
         return ApiFormatResponse::success('获取成功', ['users' => $users]);
     }
 }

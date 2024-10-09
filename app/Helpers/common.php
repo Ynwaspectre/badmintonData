@@ -24,3 +24,5 @@ function getNeddNumber($need_type_id)
     $suffix = str_pad($count, 3, '0', STR_PAD_LEFT);
     return $needCode . $prefix . $suffix;
 }
+
+

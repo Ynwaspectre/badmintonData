@@ -118,7 +118,7 @@ class NeedTypeController extends Controller
         $rules = [
             'name' => 'sometimes|required|string|max:255',
             'code' => 'sometimes|required|string|max:255',
-            'description' => 'sometimes|required|string|max:255',
+            'description' => 'sometimes|string|max:255',
             'confirm_user_ids' => 'sometimes|required|array',
             'review_user_ids' => 'sometimes|required|array',
             'template_data'=>'sometimes|array',
@@ -128,7 +128,6 @@ class NeedTypeController extends Controller
         $messages = [
             'name.required' => '名称为必填项',
             'code.required' => '编码为必填项',
-            'description.required' => '描述为必填项',
             'confirm_user_ids.array' => '确认人 ID 必须是数组',
             'review_user_ids.array' => '评审人 ID 必须是数组',
             'enable.boolean' => '启用状态必须是布尔值',
