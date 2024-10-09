@@ -1,5 +1,5 @@
 <?php
-// app/Http/Controllers/API/PDM/NeedController.php
+// app/Http/Controllers/Api/PDM/NeedController.php
 
 namespace App\Http\Controllers\API\PDM;
 
@@ -10,6 +10,7 @@ use App\Models\File;
 use App\Models\Need;
 use App\Models\NeedItem;
 use App\Models\User;
+use App\Services\NeedService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -29,7 +30,7 @@ class NeedController extends Controller
         $user = auth()->user();
         $user_id = $user->id;
         $query = Need::query();
-        //关联needType的时候筛选
+
         $query->with(['needLogs.user', 'createUser', 'item_data', 'reviewUser', 'confirmUser', 'rejectUser', 'stopUser', 'needType', 'needChannel', 'needSource']);
 
         $query->where(function ($query1) use ($user_id) {
@@ -55,59 +56,8 @@ class NeedController extends Controller
         $list = $query->orderBy('created_at', 'desc')->paginate($pageSize, ['*'], 'page', $pageNo);
         // 遍历分页结果，添加 status_name 字段
         //创建个service 把这里面的封装下
-        $needs = $list->getCollection()->transform(function ($need) {
-            $need->status_name = $need->status_name; // 调用访问器
-            if (isset($need->item_data)) {
-                foreach ($need->item_data as $index => $item) {
-                    if (isset($item['target_date'])) {
-                        $need->item_data[$index]['target_date'] = strtotime($item['target_date']) * 1000;
-                    }
-                    $item->price = [$item->estimated_price_low, $item->estimated_price_high];
-                    //need_item里的 files_ids转换成previewFileList 包含id,name，和original_name和file_path  其中file_path 我要全路径
-                    $previewFileList = [];
-                    //file_ids是逗号分割的
-                    $file_ids = $item->file_ids ? explode(',', $item->file_ids) : [];
-
-                    foreach ($file_ids as $file_id) {
-                        $file = File::find($file_id);
-                        $previewFileList[] = [
-                            'id' => $file->id,
-                            'name' => $file->original_name,
-                            'url' => asset(Storage::url($file->file_path)),
-                        ];
-                    }
-                    $item->previewFileList = $previewFileList;
-                }
-            }
-            $confirmUsers = User::whereIn('id', $need->needType->confirm_user_ids)->get()->toArray();
-            $confirmUsers = array_column($confirmUsers, 'realname');
-            $confirmUsers = implode(',', $confirmUsers);
-            $reviewUsers = User::whereIn('id', $need->needType->review_user_ids)->get()->toArray();
-            $reviewUsers = array_column($reviewUsers, 'realname');
-            $reviewUsers = implode(',', $reviewUsers);
-            $need->confirmUsers = $confirmUsers;
-            $need->reviewUsers = $reviewUsers;
-
-            $need->reviewFileList = [];
-            if ($need->review_file_ids) {
-                $reviewFileList = [];
-                $reviewFile_ids = explode(',', $need->review_file_ids);
-                foreach ($reviewFile_ids as $file_id) {
-                    $file = File::find($file_id);
-                    $reviewFileList[] = [
-                        'id' => $file->id,
-                        'name' => $file->original_name,
-                        'url' => asset(Storage::url($file->file_path)),
-                        'extension'=>$file->extension
-                    ];
-                }
-                $need->reviewFileList = $reviewFileList;
-            }
-
-            return $need;
-        });
-
-        $pageData = $needs;
+        $pageData=$list->items();
+        (new NeedService())->processItems($pageData);
         $total = $list->total();
 
         return ApiFormatResponse::success('获取成功', compact('pageData', 'total'));
@@ -357,7 +307,7 @@ class NeedController extends Controller
         $user = auth()->user();
         $need = Need::with('needType')->findOrFail($id);
         $confirmUserIds = $need->needType->confirm_user_ids;
-        $reason = $request->input('reason');
+        $reason = $request->input('reject_reason');
         if (!in_array($user->id, $confirmUserIds)) {
             return ApiFormatResponse::error('您没有驳回的权限');
         }

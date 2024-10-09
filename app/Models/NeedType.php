@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class NeedType extends Model
@@ -13,6 +14,7 @@ class NeedType extends Model
     protected $table = 'need_type';
 
     protected $fillable = ['name', 'code', 'description', 'confirm_user_ids', 'review_user_ids', 'enable', 'template_data'];
+
 
 
     public function getEnableAttribute($value)

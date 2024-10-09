@@ -16,6 +16,11 @@ class Need extends Model
     {
         return $date->format('Y-m-d H:i:s');
     }
+
+    protected $casts = [
+        'status_name' => 'array',
+    ];
+
     protected $fillable = [
         'name',
         'number',
@@ -93,22 +98,20 @@ class Need extends Model
     }
 
 
+    protected static function getStatusNames()
+    {
+        return [
+            0 => '待确认',
+            1 => '待评审',
+            2 => '评审完成',
+            -1 => '已退回',
+            -2 => '已终止',
+        ];
+    }
+
     public function getStatusNameAttribute()
     {
-        switch ($this->status) {
-            case 0:
-                return '待确认';
-            case 1:
-                return '待评审';
-            case 2:
-                return '评审完成';
-            case -1:
-                return '已退回';
-            case -2:
-                return '已终止';
-            default:
-                return '未知状态';
-        }
+        return static::getStatusNames()[$this->status] ?? '未知状态';
     }
 
 
