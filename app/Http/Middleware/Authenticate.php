@@ -22,6 +22,7 @@ class Authenticate extends Middleware
 
 
     protected $except=[
-        'api/auth/login'
+        'api/auth/login',
+        'api/auth/logout'
     ];
 }

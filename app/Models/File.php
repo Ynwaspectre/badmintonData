@@ -4,6 +4,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class File extends Model
 {
@@ -19,4 +20,15 @@ class File extends Model
         'status',
         'is_image',
     ];
+
+
+    public function upload_user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function getSizeAttribute($value): string
+    {
+        return formatBytes($value);
+    }
 }

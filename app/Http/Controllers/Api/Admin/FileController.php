@@ -8,8 +8,8 @@ namespace App\Http\Controllers\API\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\File;
+use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -23,12 +23,6 @@ class FileController extends Controller
             'file.mimes' => '只支持 jpeg, png, jpg, gif, pdf, docx, xlsx, txt 格式的文件',
             'file.max' => '文件大小不能超过 2048KB',
         ];
-        $file = $request->file('file');
-        //获取file的信息
-        Log::info($file->extension());
-        $mimeType = $file->getMimeType();
-        Log::info($mimeType);
-
 
         $validator = Validator::make($request->all(), [
             'file' => 'required|file|mimes:txt,jpeg,png,jpg,gif,pdf,docx,xlsx|max:2048',
@@ -40,16 +34,12 @@ class FileController extends Controller
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
-
             // 生成唯一的文件名
             $filename = date('YmdHis') . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-
-            // 存储文件
-            $path = $file->storeAs('public/files', $filename);
-
+            // 存储文件 加上日期
+            $path = $file->storeAs('public/files/'.date('Ymd').'/', $filename);
             // 获取文件的 MIME 类型
             $mime_type = $file->getMimeType();
-
             // 存储文件信息到数据库
             $fileModel = new File();
             $fileModel->user_id = auth()->id(); // 假设用户已经登录
@@ -77,5 +67,31 @@ class FileController extends Controller
         }
 
         return ApiFormatResponse::error('上传失败');
+    }
+
+
+    public function index(Request $request)
+    {
+        $pageSize = $request->input('pageSize', 10);
+        $pageNo = $request->input('pageNo', 1);
+
+        // 构建查询条件
+        $query = File::query()->with('upload_user'); // 预加载关联的角色数据
+
+        // 筛选条件
+        if ($request->filled('original_name')) {
+            $query->where('original_name', 'like', "%{$request->original_name}%");
+        }
+        if ($request->filled('status')) {
+            $query->where('status', '=', $request->status);
+        }
+
+        // 分页查询
+        $files = $query->orderBy('upload_time','desc')
+            ->paginate($pageSize, ['*'], 'page', $pageNo);
+        $pageData=$files->items();
+        $total=$files->total();
+
+        return ApiFormatResponse::success('获取成功',compact('pageData','total'));
     }
 }

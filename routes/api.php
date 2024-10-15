@@ -35,6 +35,10 @@ Route::group([
 ], function ($router) {
 
     Route::post('/upload', [\App\Http\Controllers\API\Admin\FileController::class, 'upload']);
+    Route::get('file/index', [\App\Http\Controllers\API\Admin\FileController::class, 'index']);
+
+
+
 
     Route::get('user/detail', [UserController::class, 'detail']);
     Route::get('user/index', [UserController::class, 'index']);
@@ -81,14 +85,21 @@ Route::group([
 
 
 
-
     Route::get('need/index', [\App\Http\Controllers\API\PDM\NeedController::class, 'index']);
-
     Route::post('need/store', [\App\Http\Controllers\API\PDM\NeedController::class, 'store']);
     Route::post('need/update/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'update']);
     Route::post('need/destroy/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'destroy']);
     Route::post('need/confirm/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'confirm']);
     Route::post('need/reject/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'reject']);
     Route::post('need/review/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'review']);
+
+
+
+    Route::get('product/series/index', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'index']);
+    Route::post('product/series/add', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'store']);
+    Route::post('product/series/update/{id}', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'update']);
+
+
+
 
 });

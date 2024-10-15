@@ -26,4 +26,23 @@ function getNeddNumber($need_type_id)
     return $needCode . $prefix . $suffix;
 }
 
+function formatBytes($bytes, $unit = "", $decimals = 2) {
+    $units = array('B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB');
+
+    // Determine the appropriate unit for the given number of bytes
+    if (empty($unit) || !in_array($unit, $units)) {
+        $unit = floor(log($bytes, 1024));
+    }
+
+    // Calculate the size in the chosen unit
+    $size = $bytes / pow(1024, $unit);
+
+    // Format the size with the specified number of decimals
+    $formattedSize = number_format($size, $decimals);
+
+    // Append the unit to the formatted size
+    $formattedSize .= ' ' . $units[$unit];
+
+    return $formattedSize;
+}
 

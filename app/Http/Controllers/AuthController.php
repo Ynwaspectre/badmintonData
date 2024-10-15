@@ -21,11 +21,9 @@ class AuthController extends Controller
     public function login()
     {
         $credentials = request(['username', 'password']);
-        if (!$accessToken = auth()->attempt($credentials)) {
+        if (!$accessToken = auth()->setTTL(24*3600*3)->attempt($credentials)) {
             return ApiFormatResponse::error('用户名或密码错误');
         }
-        //设定access_token过期时间为1小时
-        auth()->factory()->setTTL(3600);
         $user = auth()->user();
         $user->last_login_time = date('Y-m-d H:i:s');
         $user->save();
@@ -42,7 +40,6 @@ class AuthController extends Controller
      */
     public function me()
     {
-        return auth()->factory()->getTTL();
         return response()->json(auth()->user());
     }
 
@@ -54,8 +51,7 @@ class AuthController extends Controller
     public function logout()
     {
         auth()->logout();
-
-        return response()->json(['message' => 'Successfully logged out']);
+        return ApiFormatResponse::success('退出成功');
     }
 
     /**

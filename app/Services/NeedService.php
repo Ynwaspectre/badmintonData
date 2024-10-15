@@ -12,6 +12,7 @@ class NeedService {
     public function processItems($items)
     {
         foreach ($items as $need) {
+            $need->status_name=$need->status_name;
             // 处理逻辑
             if (isset($need->item_data)) {
                 foreach ($need->item_data as $index => $item) {

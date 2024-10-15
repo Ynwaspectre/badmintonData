@@ -8,6 +8,7 @@ use App\Http\Resources\UserResource;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\Permission;
 use App\Models\User;
+use App\Support\TreeBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class PermissionController extends Controller
             $list = $query->get();
         }
 
-        $permissionData = Permission::buildTree($list); // 构建树形结构
+        $permissionData = TreeBuilder::buildTree($list,'id','parentId'); // 构建树形结构
         return ApiFormatResponse::success('获取权限成功', compact('permissionData'));
     }
 
@@ -57,7 +58,7 @@ class PermissionController extends Controller
             $query->where('type', $request->input('type'));
         }
         $list = $query->get();
-        $permissionData = Permission::buildTree($list); // 构建树形结构
+        $permissionData = TreeBuilder::buildTree($list,'id','parentId'); // 构建树形结构
         return ApiFormatResponse::success('获取权限成功', compact('permissionData'));
     }
 
