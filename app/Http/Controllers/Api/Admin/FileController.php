@@ -94,4 +94,34 @@ class FileController extends Controller
 
         return ApiFormatResponse::success('获取成功',compact('pageData','total'));
     }
+
+
+    //获取我上传的列表 带分页
+    public function getUploadedImages(Request $request)
+    {
+        $user=auth()->user();
+        $pageSize = $request->input('pageSize', 24);
+        $pageNo = $request->input('pageNo', 1);
+
+        // 构建查询条件
+        $query = File::query();
+        if ($request->filled('keyword')){
+            $query->where('original_name', 'like', "%{$request->keyword}%");
+        }
+        $files = $query->where('user_id', $user->id)
+            ->where('is_image', 1)
+            ->where('status', 1)
+            ->orderBy('upload_time', 'desc')
+            ->paginate($pageSize, ['*'], 'page', $pageNo);
+        $pageData = $files->items();
+        //对pageData里每个地址加上域名
+        foreach ($pageData as $key => $value) {
+            $pageData[$key]['file_path'] = asset(Storage::url($value['file_path']));
+        }
+        $total=$files->total();
+        //计算页数
+        $pageCount=ceil($total/$pageSize);
+        return ApiFormatResponse::success('获取成功', compact('pageData','total','pageCount'));
+    }
+
 }

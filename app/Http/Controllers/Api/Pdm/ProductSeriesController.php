@@ -19,11 +19,11 @@ class ProductSeriesController extends Controller
         $query = ProductSeries::query();
         $query
             ->orderBy('order');
-        $list =$query->get();
+        $list = $query->get();
         Log::info(json_encode($list));
 
         $productSeries = TreeBuilder::buildTree($list);
-        return ApiFormatResponse::success('获取成功', compact('productSeries','list'));
+        return ApiFormatResponse::success('获取成功', compact('productSeries', 'list'));
 
     }
 
@@ -56,7 +56,7 @@ class ProductSeriesController extends Controller
         $validator = Validator::make($request->all(), $rules, $messages);
 
         if ($validator->fails()) {
-           return ApiFormatResponse::error($validator->errors()->all());
+            return ApiFormatResponse::error($validator->errors()->all());
         }
 
         $validatedData = $validator->validated();
@@ -65,7 +65,7 @@ class ProductSeriesController extends Controller
         if (empty($validatedData['parent_id'])) {
             $validatedData['parent_id'] = 0;
         } else {
-            $validatedData['code']=$request->input('codePrefix').'-'.$validatedData['code'];
+            $validatedData['code'] = $request->input('codePrefix') . '-' . $validatedData['code'];
         }
         // 创建新的产品系列
         $productSeries = new ProductSeries($validatedData);
@@ -73,7 +73,6 @@ class ProductSeriesController extends Controller
 
         return ApiFormatResponse::success('创建成功', compact('productSeries'));
     }
-
 
 
     public function update(Request $request, $id)
@@ -117,4 +116,16 @@ class ProductSeriesController extends Controller
         return ApiFormatResponse::success('更新成功', compact('productSeries'));
     }
 
+    //获取系列
+    public function getEnableSeriesList()
+    {
+        $query = ProductSeries::query();
+        $query
+            ->orderBy('order');
+        $list = $query->where('enable', 1)->get();
+
+        $productSeries = TreeBuilder::buildTree($list);
+        return ApiFormatResponse::success('获取成功', compact('productSeries', 'list'));
+
+    }
 }

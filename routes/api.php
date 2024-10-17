@@ -36,6 +36,7 @@ Route::group([
 
     Route::post('/upload', [\App\Http\Controllers\API\Admin\FileController::class, 'upload']);
     Route::get('file/index', [\App\Http\Controllers\API\Admin\FileController::class, 'index']);
+    Route::get('file/getUploadedImages', [\App\Http\Controllers\API\Admin\FileController::class, 'getUploadedImages']);
 
 
 
@@ -94,12 +95,18 @@ Route::group([
     Route::post('need/review/{id}', [\App\Http\Controllers\API\PDM\NeedController::class, 'review']);
 
 
-
+    Route::get('product/series/getEnableSeriesList', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'getEnableSeriesList']);
     Route::get('product/series/index', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'index']);
-    Route::post('product/series/add', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'store']);
+    Route::post('product/series/store', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'store']);
     Route::post('product/series/update/{id}', [\App\Http\Controllers\API\PDM\ProductSeriesController::class, 'update']);
 
+    Route::get('product/category/getEnableCategoryList', [\App\Http\Controllers\API\PDM\ProductCategoryController::class, 'getEnableCategoryList']);
+    Route::get('product/category/index', [\App\Http\Controllers\API\PDM\ProductCategoryController::class, 'index']);
+    Route::post('product/category/store', [\App\Http\Controllers\API\PDM\ProductCategoryController::class, 'store']);
+    Route::post('product/category/update/{id}', [\App\Http\Controllers\API\PDM\ProductCategoryController::class, 'update']);
 
+    Route::post('product/store', [\App\Http\Controllers\API\PDM\ProductController::class, 'store']);
+    Route::get('product/index', [\App\Http\Controllers\API\PDM\ProductController::class, 'index']);
 
 
 });
