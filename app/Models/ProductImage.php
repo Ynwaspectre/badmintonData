@@ -35,7 +35,7 @@ class ProductImage extends Model
     }
 
     //image_id和files 表
-    public function cover()
+    public function image()
     {
         return $this->belongsTo(File::class, 'image_id', 'id');
     }

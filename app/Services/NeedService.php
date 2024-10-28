@@ -48,7 +48,7 @@ class NeedService {
             if ($need->review_file_ids) {
                 $reviewFileIds = explode(',', $need->review_file_ids);
                 $reviewFileList = File::whereIn('id', $reviewFileIds)
-                    ->select(['id', 'original_name as name', 'file_path as url', 'extension'])
+                    ->select(['id', 'original_name', 'file_path as url', 'extension'])
                     ->where('status', 1)
                     ->get();
                 // 对reviewFileList的url都处理一下

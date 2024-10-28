@@ -37,6 +37,7 @@ Route::group([
     Route::post('/upload', [\App\Http\Controllers\API\Admin\FileController::class, 'upload']);
     Route::get('file/index', [\App\Http\Controllers\API\Admin\FileController::class, 'index']);
     Route::get('file/getUploadedImages', [\App\Http\Controllers\API\Admin\FileController::class, 'getUploadedImages']);
+    Route::get('file/getUploadedAttachments', [\App\Http\Controllers\API\Admin\FileController::class, 'getUploadedAttachments']);
 
 
 
@@ -106,7 +107,9 @@ Route::group([
     Route::post('product/category/update/{id}', [\App\Http\Controllers\API\PDM\ProductCategoryController::class, 'update']);
 
     Route::post('product/store', [\App\Http\Controllers\API\PDM\ProductController::class, 'store']);
+    Route::post('product/update/{id}', [\App\Http\Controllers\API\PDM\ProductController::class, 'update']);
     Route::get('product/index', [\App\Http\Controllers\API\PDM\ProductController::class, 'index']);
+    Route::get('product/getProductDetail/{id}', [\App\Http\Controllers\API\PDM\ProductController::class, 'getProductDetail']);
 
 
 });

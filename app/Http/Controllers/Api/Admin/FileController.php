@@ -1,7 +1,6 @@
 <?php
 
 
-
 // app/Http/Controllers/FileController.php
 namespace App\Http\Controllers\API\Admin;
 
@@ -21,11 +20,10 @@ class FileController extends Controller
             'file.required' => '请上传文件',
             'file.file' => '上传的必须是文件',
             'file.mimes' => '只支持 jpeg, png, jpg, gif, pdf, docx, xlsx, txt 格式的文件',
-            'file.max' => '文件大小不能超过 2048KB',
         ];
 
         $validator = Validator::make($request->all(), [
-            'file' => 'required|file|mimes:txt,jpeg,png,jpg,gif,pdf,docx,xlsx|max:2048',
+            'file' => 'required|file|mimes:txt,jpeg,png,jpg,gif,pdf,docx,xlsx',
         ], $messages);
 
         if ($validator->fails()) {
@@ -37,15 +35,27 @@ class FileController extends Controller
             // 生成唯一的文件名
             $filename = date('YmdHis') . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
             // 存储文件 加上日期
-            $path = $file->storeAs('public/files/'.date('Ymd').'/', $filename);
+            $path = $file->storeAs('public/files/' . date('Ymd') . '/', $filename);
             // 获取文件的 MIME 类型
             $mime_type = $file->getMimeType();
-            // 存储文件信息到数据库
+
             $fileModel = new File();
+
+            //图片最大2MB  文件最大10MB
+            if ($mime_type === 'image/jpeg' || $mime_type === 'image/png' || $mime_type === 'image/gif') {
+                if ($file->getSize() > 10 * 1024 * 1024) {
+                    return ApiFormatResponse::error('图片最大10MB');
+                }
+            } elseif ($mime_type === 'application/pdf' || $mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || $mime_type === 'application/vnd.ms-excel') {
+                if ($file->getSize() > 20 * 1024 * 1024) {
+                    return ApiFormatResponse::error('文件最大20MB');
+                }
+            }
+
             $fileModel->user_id = auth()->id(); // 假设用户已经登录
             $fileModel->original_name = $file->getClientOriginalName();
             $fileModel->stored_name = $filename;
-            $fileModel->file_path =  $path;
+            $fileModel->file_path = $path;
             $fileModel->mime_type = $mime_type;
             $fileModel->extension = $file->getClientOriginalExtension();
             $fileModel->size = $file->getSize();
@@ -58,19 +68,20 @@ class FileController extends Controller
                 'id' => $fileModel->id,
                 'original_name' => $fileModel->original_name,
                 'stored_name' => $fileModel->stored_name,
-                'file_path' =>asset(Storage::url($fileModel->file_path)),
-                'extension'=>$fileModel->extension,
+                'file_path' => asset(Storage::url($fileModel->file_path)),
+                'extension' => strtolower($fileModel->extension)
             ];
 
 
-            return ApiFormatResponse::success('上传成功',compact('fileInfo'));
+            return ApiFormatResponse::success('上传成功', compact('fileInfo'));
         }
 
         return ApiFormatResponse::error('上传失败');
     }
 
 
-    public function index(Request $request)
+    public
+    function index(Request $request)
     {
         $pageSize = $request->input('pageSize', 10);
         $pageNo = $request->input('pageNo', 1);
@@ -87,25 +98,26 @@ class FileController extends Controller
         }
 
         // 分页查询
-        $files = $query->orderBy('upload_time','desc')
+        $files = $query->orderBy('upload_time', 'desc')
             ->paginate($pageSize, ['*'], 'page', $pageNo);
-        $pageData=$files->items();
-        $total=$files->total();
+        $pageData = $files->items();
+        $total = $files->total();
 
-        return ApiFormatResponse::success('获取成功',compact('pageData','total'));
+        return ApiFormatResponse::success('获取成功', compact('pageData', 'total'));
     }
 
 
     //获取我上传的列表 带分页
-    public function getUploadedImages(Request $request)
+    public
+    function getUploadedImages(Request $request)
     {
-        $user=auth()->user();
+        $user = auth()->user();
         $pageSize = $request->input('pageSize', 24);
         $pageNo = $request->input('pageNo', 1);
 
         // 构建查询条件
         $query = File::query();
-        if ($request->filled('keyword')){
+        if ($request->filled('keyword')) {
             $query->where('original_name', 'like', "%{$request->keyword}%");
         }
         $files = $query->where('user_id', $user->id)
@@ -118,10 +130,37 @@ class FileController extends Controller
         foreach ($pageData as $key => $value) {
             $pageData[$key]['file_path'] = asset(Storage::url($value['file_path']));
         }
-        $total=$files->total();
+        $total = $files->total();
         //计算页数
-        $pageCount=ceil($total/$pageSize);
-        return ApiFormatResponse::success('获取成功', compact('pageData','total','pageCount'));
+        $pageCount = ceil($total / $pageSize);
+        return ApiFormatResponse::success('获取成功', compact('pageData', 'total', 'pageCount'));
     }
 
+    public
+    function getUploadedAttachments(Request $request)
+    {
+        $user = auth()->user();
+        $pageSize = $request->input('pageSize', 24);
+        $pageNo = $request->input('pageNo', 1);
+
+        // 构建查询条件
+        $query = File::query();
+        if ($request->filled('keyword')) {
+            $query->where('original_name', 'like', "%{$request->keyword}%");
+        }
+        $files = $query->where('user_id', $user->id)
+            ->where('is_image', 0)
+            ->where('status', 1)
+            ->orderBy('upload_time', 'desc')
+            ->paginate($pageSize, ['*'], 'page', $pageNo);
+        $pageData = $files->items();
+        //对pageData里每个地址加上域名
+        foreach ($pageData as $key => $value) {
+            $pageData[$key]['file_path'] = asset(Storage::url($value['file_path']));
+        }
+        $total = $files->total();
+        //计算页数
+        $pageCount = ceil($total / $pageSize);
+        return ApiFormatResponse::success('获取成功', compact('pageData', 'total', 'pageCount'));
+    }
 }

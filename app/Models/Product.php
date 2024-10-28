@@ -10,7 +10,10 @@ class Product extends Model
     use HasFactory;
 
     protected $table = 'products'; // 指定表名
-
+    protected function serializeDate(\DateTimeInterface $date)
+    {
+        return $date->format('Y-m-d H:i:s');
+    }
     protected $fillable = [
         'user_id',
         'category_id',
@@ -19,6 +22,7 @@ class Product extends Model
         'name',
         'code',
         'order',
+        'description',
         'is_public',
     ]; // 可
 
@@ -33,6 +37,8 @@ class Product extends Model
         $this->attributes['is_public'] = $value ? 1 : 0;
     }
 
+
+
     public function createUser()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
@@ -46,5 +52,11 @@ class Product extends Model
     public function category()
     {
         return $this->belongsTo(ProductCategory::class,'category_id', 'id');
+    }
+
+    //封面是image_id 和files表的id
+    public function cover()
+    {
+        return $this->belongsTo(File::class, 'image_id', 'id');
     }
 }

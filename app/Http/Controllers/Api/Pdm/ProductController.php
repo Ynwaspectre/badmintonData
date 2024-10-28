@@ -5,11 +5,12 @@ namespace App\Http\Controllers\API\PDM;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\Product;
+use App\Models\ProductAttachment;
 use App\Models\ProductImage;
-use App\Models\ProductSeries;
+use App\Services\ProductService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class ProductController extends Controller
@@ -26,7 +27,9 @@ class ProductController extends Controller
         $user_id = $user->id;
         $query = Product::query();
 
-        $query->with(['createUser','category','series']);
+        $query->with(['createUser','category','series','cover'=>function($query){
+            $query->select('id','file_path');
+        }]);
 
         // is_public=1 都可以看 is_public=0 只有user_id 等于$user->id才可以看 根据query筛选
 
@@ -54,7 +57,7 @@ class ProductController extends Controller
         // 遍历分页结果，添加 status_name 字段
         //创建个service 把这里面的封装下
         $pageData = $list->items();
-
+        (new ProductService())->processItems($pageData);
         $total = $list->total();
 
         return ApiFormatResponse::success('获取成功', compact('pageData', 'total'));
@@ -101,6 +104,7 @@ class ProductController extends Controller
             //处理image_list 和 cover_list
             $image_list = $request->input('image_list', []);//产品图片
             $cover_list = $request->input('cover_list', []);//产品主图
+            $attachment_list=$request->input('attachment_list',[]);
             if (empty($cover_list)) {
                 return ApiFormatResponse::error('请上传产品主图');
             }
@@ -118,6 +122,16 @@ class ProductController extends Controller
                     $productImage->save();
                 }
             }
+            if($attachment_list){
+                foreach ($attachment_list as $attachment){
+                    $productAttachment=new ProductAttachment;
+                    $productAttachment->product_id=$product->id;
+                    $productAttachment->attachment_id=$attachment['id'];
+                    $productAttachment->save();
+                }
+            }
+            //处理规格
+            (new ProductService())->processSpecData($product->id,$request->input('spec_data', []));
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
@@ -126,39 +140,97 @@ class ProductController extends Controller
         return ApiFormatResponse::success('创建成功', compact('product'));
     }
 
-    /**
-     * 显示指定的产品
-     */
-    public function show($id)
-    {
-        $product = Product::findOrFail($id); // 获取指定的产品
-        return view('products.show', compact('product')); // 渲染产品详情视图
-    }
-
-    /**
-     * 显示编辑产品表单
-     */
-    public function edit($id)
-    {
-        $product = Product::findOrFail($id); // 获取指定的产品
-        return view('products.edit', compact('product')); // 渲染编辑产品视图
-    }
 
     /**
      * 更新指定的产品
      */
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'name' => 'required|max:255',
-            'code' => 'required|unique:products,code,' . $id,
-            // 其他字段验证...
-        ]);
+        $user = auth()->user();
 
-        $product = Product::findOrFail($id);
-        $product->update($request->all());
+        // 定义验证规则
+        $rules = [
+            'name' => 'sometimes|required|max:255',
+            'code' => 'sometimes|required|unique:product_series,code,' . $id . '|max:20',
+            'description' => 'sometimes|nullable|max:255',
+            'is_public' => 'sometimes|boolean',
+            'category_id' => 'sometimes|required',
+            'series_id' => 'sometimes|required'
+        ];
 
-        return redirect()->route('products.index')->with('success', 'Product updated successfully.');
+        // 定义自定义验证错误消息
+        $messages = [
+            'name.required' => '名称是必填项。',
+            'name.max' => '名称不能超过255个字符。',
+            'code.required' => '代码是必填项。',
+            'code.unique' => '代码已存在，请使用其他代码。',
+            'is_public.boolean' => '公开状态必须是布尔值。',
+        ];
+
+        // 执行验证，并传入自定义错误消息
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        if ($validator->fails()) {
+            return ApiFormatResponse::error($validator->errors()->all());
+        }
+
+        try {
+            DB::beginTransaction();
+            $product = Product::findOrFail($id); // 确保产品存在
+
+            // 如果当前用户不是产品的所有者，则不允许更新
+            if ($product->user_id !== $user->id) {
+                return ApiFormatResponse::error('你没有权限更新这个产品');
+            }
+
+            $validatedData = $validator->validated();
+
+            // 处理image_list 和 cover_list
+            $image_list = $request->input('image_list', []); // 产品图片
+            $cover_list = $request->input('cover_list', []); // 产品主图
+            $attachment_list=$request->input('attachment_list',[]);//附件
+            if (empty($cover_list)) {
+                return ApiFormatResponse::error('请上传产品主图');
+            }
+            $validatedData['image_id'] = $cover_list[0]['id'];
+            $validatedData['user_id'] = $user->id;
+
+            // 更新产品
+            $product->update($validatedData);
+
+            // 删除旧的图片关联
+            ProductImage::where('product_id', $product->id)->delete();
+
+            if ($image_list) {
+                foreach ($image_list as $image) {
+                    // 添加新的图片关联
+                    $productImage = new ProductImage;
+                    $productImage->product_id = $product->id;
+                    $productImage->image_id = $image['id'];
+                    $productImage->save();
+                }
+            }
+            ProductAttachment::where('product_id',$product->id)->delete();
+            if($attachment_list){
+                //删除旧的附件
+                foreach ($attachment_list as $attachment){
+                    $productAttachment=new ProductAttachment;
+                    $productAttachment->product_id=$product->id;
+                    $productAttachment->attachment_id=$attachment['id'];
+                    $productAttachment->save();
+                }
+            }
+
+            // 处理规格
+            (new ProductService())->processSpecData($product->id, $request->input('spec_data', []));
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return ApiFormatResponse::error($e->getMessage());
+        }
+
+        return ApiFormatResponse::success('更新成功', compact('product'));
     }
 
     /**
@@ -170,5 +242,57 @@ class ProductController extends Controller
         $product->delete();
 
         return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
+    }
+
+
+    //获取产品详情
+    public function getProductDetail($id)
+    {
+        $user=auth()->user();
+        //只能查看自己创建的 或者 是公开的 不然返回没权限
+        $product = Product::with(['cover','createUser'])->where('enable',1)->findOrFail($id);
+        if (empty($product)){
+            return ApiFormatResponse::error('产品不存在');
+        }
+        if ($user->id!= $product->user_id && $product->is_public == 0) {
+            return ApiFormatResponse::noPermissions();
+        }
+        $product->cover_list=[[
+            'id'=>$product->cover->id,
+            'file_path'=>asset(Storage::url($product->cover->file_path)),
+            'original_name'=>$product->cover->original_name
+        ]];
+
+        //获取产品图片列表
+        $productImages = ProductImage::with(['image'])->where('product_id', $product->id)->get();
+        $product->image_list = $productImages->map(function ($productImage) {
+            return [
+                'id' => $productImage->image_id,
+                'file_path' => asset(Storage::url($productImage->image->file_path)),
+                'original_name'=>$productImage->image->original_name
+            ];
+        })->toArray();
+
+        //获取产品附件
+        $productAttachments = ProductAttachment::with(['attachment'])->where('product_id', $product->id)->get();
+        $product->attachment_list = $productAttachments->map(function ($productAttachment) {
+            return [
+                'id' => $productAttachment->attachment_id,
+                'file_path' => asset(Storage::url($productAttachment->attachment->file_path)),
+                'original_name'=>$productAttachment->attachment->original_name,
+                'extension'=>$productAttachment->attachment->extension
+            ];
+        })->toArray();
+
+        $spec_data = (new ProductService())->getSpecData($product->id);
+        $product->spec_data=$spec_data;
+
+        //获取系列的全名称
+        $product->series_full_name = (new ProductService())->getSeriesFullName($product->series_id);
+
+        //获取分类的全名称
+        $product->category_full_name = (new ProductService())->getCategoryFullName($product->category_id);
+
+        return ApiFormatResponse::success('获取成功', compact('product'));
     }
 }
