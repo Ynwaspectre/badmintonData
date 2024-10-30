@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API\PDM;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
+use App\Models\Need;
 use App\Models\NeedSource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -124,6 +125,12 @@ class NeedSourceController extends Controller
      */
     public function destroy($id)
     {
+        //有需求在用 也不能删除
+        $needCount=Need::where('need_source_id',$id)->count();
+        if ($needCount>0){
+            return ApiFormatResponse::error('删除失败，有需求正在使用这个需求来源');
+        }
+
         $NeedSource = NeedSource::findOrFail($id);
         $NeedSource->delete();
         return ApiFormatResponse::success('删除成功');

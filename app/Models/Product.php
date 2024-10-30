@@ -21,6 +21,7 @@ class Product extends Model
         'image_id',
         'name',
         'code',
+        'content',
         'order',
         'description',
         'is_public',

@@ -76,6 +76,7 @@ class ProductController extends Controller
             'name' => 'required|max:255',
             'code' => 'required|unique:product_series|max:20',
             'description' => 'nullable|max:255',
+            'content' => 'nullable',
             'is_public' => 'boolean',
             'category_id' => 'required',
             'series_id' => 'required'
@@ -153,6 +154,7 @@ class ProductController extends Controller
             'name' => 'sometimes|required|max:255',
             'code' => 'sometimes|required|unique:product_series,code,' . $id . '|max:20',
             'description' => 'sometimes|nullable|max:255',
+            'content' => 'sometimes|nullable',
             'is_public' => 'sometimes|boolean',
             'category_id' => 'sometimes|required',
             'series_id' => 'sometimes|required'

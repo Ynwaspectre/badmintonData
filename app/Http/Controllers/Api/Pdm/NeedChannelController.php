@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API\PDM;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
+use App\Models\Need;
 use App\Models\NeedChannel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -133,6 +134,12 @@ class NeedChannelController extends Controller
      */
     public function destroy($id)
     {
+        //有需求在用 也不能删除
+        $needCount=Need::where('need_channel_id',$id)->count();
+        if ($needCount>0){
+            return ApiFormatResponse::error('删除失败，有需求正在使用这个需求渠道');
+        }
+
         $needChannel = NeedChannel::findOrFail($id);
         $needChannel->delete();
         return ApiFormatResponse::success('删除成功');

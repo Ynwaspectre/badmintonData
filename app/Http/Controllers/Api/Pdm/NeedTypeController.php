@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API\PDM;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
+use App\Models\Need;
 use App\Models\NeedChannel;
 use App\Models\NeedSource;
 use App\Models\NeedType;
@@ -184,11 +185,15 @@ class NeedTypeController extends Controller
             return ApiFormatResponse::error('删除失败，有需求渠道正在使用这个需求类型');
         }
 
-
         $needSourceCount = NeedSource::where('need_type_id', $id)->count();
 
         if ($needSourceCount > 0) {
             return ApiFormatResponse::error('删除失败，有需求来源正在使用这个需求类型');
+        }
+        //有需求在用 也不能删除
+        $needCount=Need::where('need_type_id',$id)->count();
+        if ($needCount>0){
+            return ApiFormatResponse::error('删除失败，有需求正在使用这个需求类型');
         }
 
         $needType = NeedType::findOrFail($id);

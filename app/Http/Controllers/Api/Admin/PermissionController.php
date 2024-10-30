@@ -24,7 +24,9 @@ class PermissionController extends Controller
         $role_id = $user->role_id;
 
         $query = Permission::query();
-        $query->where('enable', 1)
+        $query
+            ->where('enable', 1)
+            ->whereIn('type',['MENU','BUTTON'])
             ->orderBy('order');
 
         if ($role_id == 1) {
@@ -43,7 +45,7 @@ class PermissionController extends Controller
             $list = $query->get();
         }
 
-        $permissionData = TreeBuilder::buildTree($list,'id','parentId'); // 构建树形结构
+        $permissionData = TreeBuilder::buildTree($list, 'id', 'parentId'); // 构建树形结构
         return ApiFormatResponse::success('获取权限成功', compact('permissionData'));
     }
 
@@ -53,12 +55,15 @@ class PermissionController extends Controller
         $query = Permission::query();
         $query->where('enable', 1)
             ->orderBy('order');
-        // 如果传了 type 字段，则添加筛选条件
-        if ($request->filled('type')) {
-            $query->where('type', $request->input('type'));
+
+        //如果传入了type 不为空 则只查询type为INTERFACE的权限
+        if ($request->has('type')) {
+            $types=explode(',', $request->input('type'));
+            $query->whereIn('type', $types);
         }
+
         $list = $query->get();
-        $permissionData = TreeBuilder::buildTree($list,'id','parentId'); // 构建树形结构
+        $permissionData = TreeBuilder::buildTree($list, 'id', 'parentId'); // 构建树形结构
         return ApiFormatResponse::success('获取权限成功', compact('permissionData'));
     }
 
