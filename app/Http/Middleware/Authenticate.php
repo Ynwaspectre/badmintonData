@@ -12,15 +12,12 @@ class Authenticate extends Middleware
     public function handle($request, \Closure $next, ...$guards)
     {
         $path = $request->path();
+        $path ='/' .  preg_replace('/\/\d+$/', '', $path);
         if (!in_array($path, $this->except)) {
             if (!Auth::guard()->check()) {
                 return ApiFormatResponse::NoLogin();
             }
         }
-        //  /api/need/type/update/41 处理下 不要参数
-        $path ='/' .  preg_replace('/\/\d+$/', '', $path);
-
-        Log::info('path:'.$path);
         //获取用户的角色 获取角色下的权限 然后判断能不能访问
         if (!in_array($path, $this->except)) {
             $user = $this->auth->user();
@@ -51,6 +48,8 @@ class Authenticate extends Middleware
 
     protected $exceptInterface = [
         '/api/user/detail',
+        '/api/auth/login',
+        '/api/auth/logout',
         '/api/permission/tree',
     ];
 }
