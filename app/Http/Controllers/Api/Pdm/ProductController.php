@@ -28,7 +28,7 @@ class ProductController extends Controller
         $query = Product::query();
 
         $query->with(['createUser','category','series','cover'=>function($query){
-            $query->select('id','file_path','thumbnail_path');
+            $query->select('id','file_path','thumbnail_path_30');
         }]);
 
         // is_public=1 都可以看 is_public=0 只有user_id 等于$user->id才可以看 根据query筛选
@@ -262,7 +262,7 @@ class ProductController extends Controller
         $product->cover_list=[[
             'id'=>$product->cover->id,
             'file_path'=>asset(Storage::url($product->cover->file_path)),
-            'thumbnail_path'=>asset(Storage::url($product->cover->thumbnail_path)),
+            'thumbnail_path'=>asset(Storage::url($product->cover->thumbnail_path_30)),
             'original_name'=>$product->cover->original_name
         ]];
 
@@ -272,7 +272,7 @@ class ProductController extends Controller
             return [
                 'id' => $productImage->image_id,
                 'file_path' => asset(Storage::url($productImage->image->file_path)),
-                'thumbnail_path'=>asset(Storage::url($productImage->image->thumbnail_path)),
+                'thumbnail_path'=>asset(Storage::url($productImage->image->thumbnail_path_30)),
                 'original_name'=>$productImage->image->original_name
             ];
         })->toArray();
