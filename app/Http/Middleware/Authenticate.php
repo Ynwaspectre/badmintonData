@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Responses\ApiFormatResponse;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
@@ -11,16 +12,17 @@ class Authenticate extends Middleware
 {
     public function handle($request, \Closure $next, ...$guards)
     {
+
         $path = $request->path();
         $path ='/' .  preg_replace('/\/\d+$/', '', $path);
+
+        //获取用户的角色 获取角色下的权限 然后判断能不能访问
         if (!in_array($path, $this->except)) {
             if (!Auth::guard()->check()) {
                 return ApiFormatResponse::NoLogin();
             }
-        }
-        //获取用户的角色 获取角色下的权限 然后判断能不能访问
-        if (!in_array($path, $this->except)) {
             $user = $this->auth->user();
+
             if ($user->role->id != 1) {
                 //非超管 校验权限
                 $permissions = $user->role->permissions;
@@ -36,10 +38,27 @@ class Authenticate extends Middleware
                     return ApiFormatResponse::noPermissions();
                 }
             }
+            $this->logRequest($request,$user);
+        } else {
+            //登录 登出操作
         }
+
         return $next($request);
     }
 
+    protected function logRequest(Request $request,$user)
+    {
+        // 记录请求信息到日志
+        $logMessage = sprintf(
+            'Route Accessed:User %s, Method: %s, URI: %s, IP: %s,params: %s',
+            $user->realname,
+            $request->method(),
+            $request->path(),
+            $request->ip(),
+            json_encode($request->all())
+        );
+        Log::info($logMessage);
+    }
 
     protected $except = [
         '/api/auth/login',

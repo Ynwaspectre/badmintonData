@@ -2,15 +2,17 @@
 
 
 // app/Http/Controllers/FileController.php
-namespace App\Http\Controllers\API\Admin;
+namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiFormatResponse;
 use App\Models\File;
-use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Intervention\Image\ImageManagerStatic as Image;
+
 
 class FileController extends Controller
 {
@@ -38,14 +40,20 @@ class FileController extends Controller
             $path = $file->storeAs('public/files/' . date('Ymd') . '/', $filename);
             // 获取文件的 MIME 类型
             $mime_type = $file->getMimeType();
-
             $fileModel = new File();
+            $thumbnailPath = 'public/thumbnails/';
+            $thumbnailFilename = pathinfo($filename, PATHINFO_FILENAME) . '_thumbnail.webp';
 
             //图片最大2MB  文件最大10MB
             if ($mime_type === 'image/jpeg' || $mime_type === 'image/png' || $mime_type === 'image/gif') {
                 if ($file->getSize() > 10 * 1024 * 1024) {
                     return ApiFormatResponse::error('图片最大10MB');
                 }
+                $thumbnail = Image::make($file)->encode('webp', 80); // 调整尺寸并设置质量为75
+                Storage::put($thumbnailPath . $thumbnailFilename, $thumbnail->__toString());
+                // 保存缩略图路径到数据库
+                $fileModel->thumbnail_path = $thumbnailPath . $thumbnailFilename;
+
             } elseif ($mime_type === 'application/pdf' || $mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || $mime_type === 'application/vnd.ms-excel') {
                 if ($file->getSize() > 20 * 1024 * 1024) {
                     return ApiFormatResponse::error('文件最大20MB');
@@ -64,6 +72,7 @@ class FileController extends Controller
             $fileModel->is_image = in_array($mime_type, ['image/jpeg', 'image/png', 'image/gif']) ? 1 : 0;
             $fileModel->save();
 
+
             $fileInfo = [
                 'id' => $fileModel->id,
                 'original_name' => $fileModel->original_name,
@@ -80,8 +89,7 @@ class FileController extends Controller
     }
 
 
-    public
-    function index(Request $request)
+    public function index(Request $request)
     {
         $pageSize = $request->input('pageSize', 10);
         $pageNo = $request->input('pageNo', 1);
@@ -128,7 +136,7 @@ class FileController extends Controller
         $pageData = $files->items();
         //对pageData里每个地址加上域名
         foreach ($pageData as $key => $value) {
-            $pageData[$key]['file_path'] = asset(Storage::url($value['file_path']));
+            $pageData[$key]['thumbnail_path'] = asset(Storage::url($value['thumbnail_path']));
         }
         $total = $files->total();
         //计算页数
@@ -163,4 +171,5 @@ class FileController extends Controller
         $pageCount = ceil($total / $pageSize);
         return ApiFormatResponse::success('获取成功', compact('pageData', 'total', 'pageCount'));
     }
+
 }

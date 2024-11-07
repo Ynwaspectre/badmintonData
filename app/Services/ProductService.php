@@ -22,7 +22,7 @@ class ProductService
         $handleCoverIds = [];
         foreach ($items as $product) {
             if (!in_array($product->cover->id, $handleCoverIds)) {
-                $product->cover->file_path = asset(Storage::url($product->cover->file_path));
+                $product->cover->file_path = asset(Storage::url($product->cover->thumbnail_path));
                 $handleCoverIds[] = $product->cover->id;
             }
         }

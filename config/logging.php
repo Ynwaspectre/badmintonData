@@ -50,13 +50,15 @@ return [
     'channels' => [
         'sql' => [
             'driver' => 'daily',
-            'path' => storage_path('logs/sql.log'),
+            'path' => storage_path('logs/sql/sql.log'),
             'level' => 'info',
             'days' => 14,
         ],
         'stack' => [
-            'driver' => 'stack',
-            'channels' => ['single'],
+            'driver' => 'daily',
+            'path' => storage_path('logs/laravel/laravel.log'),
+            'level'=>'info',
+            'days'=>14,
             'ignore_exceptions' => false,
         ],
 
@@ -68,7 +70,7 @@ return [
 
         'daily' => [
             'driver' => 'daily',
-            'path' => storage_path('logs/laravel.log'),
+            'path' => storage_path('logs/laravel/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => 14,
         ],

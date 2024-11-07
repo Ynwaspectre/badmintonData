@@ -25,8 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
-        DB::listen(function ($query) {
+        //监听项目管理的数据库的日志
+        DB::connection('mysql')->listen(function ($query) {
             $sql = $query->sql;
             if (!empty($query->bindings)) {
                 $bindings = array_map(function ($binding) {
@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
                 $sql = vsprintf(str_replace('?', '%s', $sql), $bindings);
             }
 
-            Log::info($sql, ['time' => $query->time]);
+            Log::channel('sql')->info($sql, ['time' => $query->time]);
         });
     }
 }

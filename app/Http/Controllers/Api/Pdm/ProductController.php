@@ -28,7 +28,7 @@ class ProductController extends Controller
         $query = Product::query();
 
         $query->with(['createUser','category','series','cover'=>function($query){
-            $query->select('id','file_path');
+            $query->select('id','file_path','thumbnail_path');
         }]);
 
         // is_public=1 都可以看 is_public=0 只有user_id 等于$user->id才可以看 根据query筛选
@@ -257,11 +257,12 @@ class ProductController extends Controller
             return ApiFormatResponse::error('产品不存在');
         }
         if ($user->id!= $product->user_id && $product->is_public == 0) {
-            return ApiFormatResponse::noPermissions();
+            return ApiFormatResponse::error('您没有权限修改此产品');
         }
         $product->cover_list=[[
             'id'=>$product->cover->id,
             'file_path'=>asset(Storage::url($product->cover->file_path)),
+            'thumbnail_path'=>asset(Storage::url($product->cover->thumbnail_path)),
             'original_name'=>$product->cover->original_name
         ]];
 
@@ -271,6 +272,7 @@ class ProductController extends Controller
             return [
                 'id' => $productImage->image_id,
                 'file_path' => asset(Storage::url($productImage->image->file_path)),
+                'thumbnail_path'=>asset(Storage::url($productImage->image->thumbnail_path)),
                 'original_name'=>$productImage->image->original_name
             ];
         })->toArray();
