@@ -27,8 +27,8 @@ class ProductController extends Controller
         $user_id = $user->id;
         $query = Product::query();
 
-        $query->with(['createUser','category','series','cover'=>function($query){
-            $query->select('id','file_path','thumbnail_path_30');
+        $query->with(['createUser', 'category', 'series', 'cover' => function ($query) {
+            $query->select('id', 'file_path', 'thumbnail_path_30');
         }]);
 
         // is_public=1 都可以看 is_public=0 只有user_id 等于$user->id才可以看 根据query筛选
@@ -105,7 +105,7 @@ class ProductController extends Controller
             //处理image_list 和 cover_list
             $image_list = $request->input('image_list', []);//产品图片
             $cover_list = $request->input('cover_list', []);//产品主图
-            $attachment_list=$request->input('attachment_list',[]);
+            $attachment_list = $request->input('attachment_list', []);
             if (empty($cover_list)) {
                 return ApiFormatResponse::error('请上传产品主图');
             }
@@ -123,16 +123,16 @@ class ProductController extends Controller
                     $productImage->save();
                 }
             }
-            if($attachment_list){
-                foreach ($attachment_list as $attachment){
-                    $productAttachment=new ProductAttachment;
-                    $productAttachment->product_id=$product->id;
-                    $productAttachment->attachment_id=$attachment['id'];
+            if ($attachment_list) {
+                foreach ($attachment_list as $attachment) {
+                    $productAttachment = new ProductAttachment;
+                    $productAttachment->product_id = $product->id;
+                    $productAttachment->attachment_id = $attachment['id'];
                     $productAttachment->save();
                 }
             }
             //处理规格
-            (new ProductService())->processSpecData($product->id,$request->input('spec_data', []));
+            (new ProductService())->processSpecData($product->id, $request->input('spec_data', []));
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
@@ -190,7 +190,7 @@ class ProductController extends Controller
             // 处理image_list 和 cover_list
             $image_list = $request->input('image_list', []); // 产品图片
             $cover_list = $request->input('cover_list', []); // 产品主图
-            $attachment_list=$request->input('attachment_list',[]);//附件
+            $attachment_list = $request->input('attachment_list', []);//附件
             if (empty($cover_list)) {
                 return ApiFormatResponse::error('请上传产品主图');
             }
@@ -212,13 +212,13 @@ class ProductController extends Controller
                     $productImage->save();
                 }
             }
-            ProductAttachment::where('product_id',$product->id)->delete();
-            if($attachment_list){
+            ProductAttachment::where('product_id', $product->id)->delete();
+            if ($attachment_list) {
                 //删除旧的附件
-                foreach ($attachment_list as $attachment){
-                    $productAttachment=new ProductAttachment;
-                    $productAttachment->product_id=$product->id;
-                    $productAttachment->attachment_id=$attachment['id'];
+                foreach ($attachment_list as $attachment) {
+                    $productAttachment = new ProductAttachment;
+                    $productAttachment->product_id = $product->id;
+                    $productAttachment->attachment_id = $attachment['id'];
                     $productAttachment->save();
                 }
             }
@@ -250,20 +250,22 @@ class ProductController extends Controller
     //获取产品详情
     public function getProductDetail($id)
     {
-        $user=auth()->user();
+        $user = auth()->user();
         //只能查看自己创建的 或者 是公开的 不然返回没权限
-        $product = Product::with(['cover','createUser'])->where('enable',1)->findOrFail($id);
-        if (empty($product)){
+        try {
+            $product = Product::with(['cover', 'createUser'])->where('enable', 1)->findOrFail($id);
+        } catch (\Exception $e) {
             return ApiFormatResponse::error('产品不存在');
+
         }
-        if ($user->id!= $product->user_id && $product->is_public == 0) {
+        if ($user->id != $product->user_id && $product->is_public == 0) {
             return ApiFormatResponse::error('您没有权限修改此产品');
         }
-        $product->cover_list=[[
-            'id'=>$product->cover->id,
-            'file_path'=>asset(Storage::url($product->cover->file_path)),
-            'thumbnail_path'=>asset(Storage::url($product->cover->thumbnail_path_30)),
-            'original_name'=>$product->cover->original_name
+        $product->cover_list = [[
+            'id' => $product->cover->id,
+            'file_path' => asset(Storage::url($product->cover->file_path)),
+            'thumbnail_path' => asset(Storage::url($product->cover->thumbnail_path_30)),
+            'original_name' => $product->cover->original_name
         ]];
 
         //获取产品图片列表
@@ -272,8 +274,8 @@ class ProductController extends Controller
             return [
                 'id' => $productImage->image_id,
                 'file_path' => asset(Storage::url($productImage->image->file_path)),
-                'thumbnail_path'=>asset(Storage::url($productImage->image->thumbnail_path_30)),
-                'original_name'=>$productImage->image->original_name
+                'thumbnail_path' => asset(Storage::url($productImage->image->thumbnail_path_30)),
+                'original_name' => $productImage->image->original_name
             ];
         })->toArray();
 
@@ -283,13 +285,13 @@ class ProductController extends Controller
             return [
                 'id' => $productAttachment->attachment_id,
                 'file_path' => asset(Storage::url($productAttachment->attachment->file_path)),
-                'original_name'=>$productAttachment->attachment->original_name,
-                'extension'=>$productAttachment->attachment->extension
+                'original_name' => $productAttachment->attachment->original_name,
+                'extension' => $productAttachment->attachment->extension
             ];
         })->toArray();
 
         $spec_data = (new ProductService())->getSpecData($product->id);
-        $product->spec_data=$spec_data;
+        $product->spec_data = $spec_data;
 
         //获取系列的全名称
         $product->series_full_name = (new ProductService())->getSeriesFullName($product->series_id);

@@ -112,4 +112,15 @@ Route::group([
     Route::get('product/getProductDetail/{id}', [\App\Http\Controllers\API\PDM\ProductController::class, 'getProductDetail']);
 
 
+    Route::get('stage_template/index', [\App\Http\Controllers\API\PDM\StageTemplateController::class, 'index']);
+    Route::post('stage_template/store', [\App\Http\Controllers\API\PDM\StageTemplateController::class, 'store']);
+    Route::post('stage_template/update/{id}', [\App\Http\Controllers\API\PDM\StageTemplateController::class, 'update']);
+    Route::post('stage_template/destroy/{id}', [\App\Http\Controllers\API\PDM\StageTemplateController::class, 'destroy']);
+    Route::get('stage_template/getEnableStageTemplate', [\App\Http\Controllers\API\PDM\StageTemplateController::class, 'getEnableStageTemplate']);
+
+
+    Route::post('project/store', [\App\Http\Controllers\API\PDM\ProjectController::class, 'store']);
+    Route::post('project/update/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'update']);
+    Route::get('project/index', [\App\Http\Controllers\API\PDM\ProjectController::class, 'index']);
+    Route::get('project/getProjectDetail/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'getProjectDetail']);
 });
