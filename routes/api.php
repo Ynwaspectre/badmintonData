@@ -123,4 +123,28 @@ Route::group([
     Route::post('project/update/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'update']);
     Route::get('project/index', [\App\Http\Controllers\API\PDM\ProjectController::class, 'index']);
     Route::get('project/getProjectDetail/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'getProjectDetail']);
+    Route::get('project/getDashboardData/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'getDashboardData']);
+    Route::get('project/getProjectMemberData/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'getProjectMemberData']);
+    Route::post('project/addMembers/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'addMembers']);
+    Route::post('project/startProject/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'startProject']);
+    Route::get('project/getMoments/{id}', [\App\Http\Controllers\API\PDM\ProjectController::class, 'getMoments']);
+
+    Route::get('stage/getStageList/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageList']);
+    Route::get('stage/getStageOptions', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageOptions']);
+    Route::get('stage/getStageParentTaskOptions/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageParentTaskOptions']);
+    Route::get('stage/getStageUserOptions/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageUserOptions']);
+    Route::get('stage/getStageBasicInfo/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageBasicInfo']);
+    Route::post('stage/startStage/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'startStage']);
+    Route::get('stage/getStageTasks/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageTasks']);
+    Route::get('stage/getStageStatistics/{id}', [\App\Http\Controllers\API\PDM\ProjectStageController::class, 'getStageStatistics']);
+
+
+
+    Route::get('task/index', [\App\Http\Controllers\API\PDM\TaskController::class, 'index']);
+    Route::post('task/store', [\App\Http\Controllers\API\PDM\TaskController::class, 'store']);
+    Route::post('task/update/{id}', [\App\Http\Controllers\API\PDM\TaskController::class, 'update']);
+    Route::get('task/getPriorityOptions', [\App\Http\Controllers\API\PDM\TaskController::class, 'getPriorityOptions']);
+    Route::get('task/getTaskBasicInfo/{id}', [\App\Http\Controllers\API\PDM\TaskController::class, 'getTaskBasicInfo']);
+    Route::get('task/logs/{id}', [\App\Http\Controllers\API\PDM\TaskController::class, 'logs']);
 });
+

@@ -21,7 +21,7 @@ class AuthController extends Controller
     public function login()
     {
         $credentials = request(['username', 'password']);
-        if (!$accessToken = auth()->setTTL(24*3600*3)->attempt($credentials)) {
+        if (!$accessToken = auth()->attempt($credentials)) {
             return ApiFormatResponse::error('用户名或密码错误');
         }
         $user = auth()->user();
