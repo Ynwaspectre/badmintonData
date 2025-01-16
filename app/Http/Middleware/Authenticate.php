@@ -20,11 +20,9 @@ class Authenticate extends Middleware
             if (!Auth::guard()->check()) {
                 return ApiFormatResponse::NoLogin();
             }
-            $user = $this->auth->user();
-
+            $user = Auth::user();
             // JWT token会自动处理过期时间，在config/jwt.php中配置
             // 'ttl' => env('JWT_TTL', 60), // token有效期为60分钟
-
             if ($user->role->id != 1) {
                 //非超管 校验权限
                 $permissions = $user->role->permissions;
@@ -41,10 +39,7 @@ class Authenticate extends Middleware
                 }
             }
             $this->logRequest($request,$user);
-        } else {
-            //登录 登出操作
-        }
-
+        } 
         return $next($request);
     }
 
