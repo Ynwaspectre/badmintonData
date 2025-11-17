@@ -176,7 +176,7 @@ class UserController extends Controller
 
     public function detail()
     {
-        $userInfo = auth()->user()->load('role');;
+        $userInfo = auth()->user()->load('role');
         return ApiFormatResponse::success('success',compact('userInfo'));
     }
 

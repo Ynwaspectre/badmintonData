@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Role extends  Model
 {
+    protected $table = 'sys_roles';
     /**
      * The attributes that are mass assignable.
      *
@@ -41,6 +42,6 @@ class Role extends  Model
 
     public function permissions()
     {
-        return $this->belongsToMany(Permission::class, 'permission_role', 'role_id', 'permission_id');
+        return $this->belongsToMany(Permission::class, 'sys_permission_role', 'role_id', 'permission_id');
     }
 }

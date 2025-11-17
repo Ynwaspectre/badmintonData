@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 class Permission extends Model
 {
 
+    protected $table = 'sys_permissions';
     // 权限表结构对应的模型属性等...
 
     /**
@@ -68,7 +69,7 @@ class Permission extends Model
 
     public function roles()
     {
-        return $this->belongsToMany(Role::class, 'permission_role', 'permission_id', 'role_id');
+        return $this->belongsToMany(Role::class, 'sys_permission_role', 'permission_id', 'role_id');
     }
 
     public function getEnableAttribute($value)

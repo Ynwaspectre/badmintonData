@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 
 class File extends Model
 {
+    protected $table = 'sys_files';
     protected $fillable = [
         'user_id',
         'original_name',

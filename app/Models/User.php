@@ -10,6 +10,7 @@ use Tymon\JWTAuth\Contracts\JWTSubject;
 
 class User extends Authenticatable implements JWTSubject
 {
+    protected $table = 'sys_users';
     use HasFactory;
     protected function serializeDate(\DateTimeInterface $date)
     {

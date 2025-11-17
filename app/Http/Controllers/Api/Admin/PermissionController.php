@@ -32,7 +32,7 @@ class PermissionController extends Controller
         if ($role_id == 1) {
             $list = $query->get();
         } else {
-            $permissionIds = DB::table('permission_role')
+            $permissionIds = DB::table('sys_permission_role')
                 ->where('role_id', $role_id)
                 ->pluck('permission_id')
                 ->toArray();
@@ -88,9 +88,9 @@ class PermissionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|nullable|string|max:255',
-            'code' => 'sometimes|nullable|string|max:50|unique:permissions,code,' . $id,
+            'code' => 'sometimes|nullable|string|max:50|unique:sys_permissions,code,' . $id,
             'type' => 'sometimes|nullable|string|max:255',
-            'parentId' => 'sometimes|nullable|integer|exists:permissions,id',
+            'parentId' => 'sometimes|nullable|integer|exists:sys_permissions,id',
             'path' => 'sometimes|nullable|string|max:255',
             'redirect' => 'sometimes|nullable|string|max:255',
             'icon' => 'sometimes|nullable|string|max:255',
@@ -137,9 +137,9 @@ class PermissionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:50|unique:permissions',
+            'code' => 'required|string|max:50|unique:sys_permissions',
             'type' => 'required|string|max:255',
-            'parentId' => 'nullable|integer|exists:permissions,id',
+            'parentId' => 'nullable|integer|exists:sys_permissions,id',
             'path' => 'nullable|string|max:255',
             'redirect' => 'nullable|string|max:255',
             'icon' => 'nullable|string|max:255',
@@ -209,7 +209,7 @@ class PermissionController extends Controller
     {
         // 验证请求
         $validator = Validator::make(['id' => $id], [
-            'id' => 'required|exists:permissions,id',
+            'id' => 'required|exists:sys_permissions,id',
         ]);
 
         if ($validator->fails()) {

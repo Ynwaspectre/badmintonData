@@ -19,8 +19,8 @@ class RoleController extends Controller
     {
 
         $validator = Validator::make($request->all(), [
-            'code' => 'sometimes|string|max:50|unique:roles,code',
-            'name' => 'sometimes|string|max:50|unique:roles,name',
+            'code' => 'sometimes|string|max:50|unique:sys_roles,code',
+            'name' => 'sometimes|string|max:50|unique:sys_roles,name',
             'enable' => 'sometimes|boolean',
         ]);
 
@@ -72,8 +72,8 @@ class RoleController extends Controller
 
         // 验证请求数据
         $validator = Validator::make($request->all(), [
-            'name' => 'sometimes|string|max:50|unique:roles,name,' . $role->id,
-            'code' => 'sometimes|string|max:50|unique:roles,code,' . $role->id,
+            'name' => 'sometimes|string|max:50|unique:sys_roles,name,' . $role->id,
+            'code' => 'sometimes|string|max:50|unique:sys_roles,code,' . $role->id,
         ]);
 
         if ($validator->fails()) {
@@ -102,8 +102,8 @@ class RoleController extends Controller
     {
         // 验证请求数据
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:50|unique:roles',
-            'code' => 'required|string|max:50|unique:roles',
+            'name' => 'required|string|max:50|unique:sys_roles',
+            'code' => 'required|string|max:50|unique:sys_roles',
             'permissionIds' => 'sometimes|array',
         ]);
 

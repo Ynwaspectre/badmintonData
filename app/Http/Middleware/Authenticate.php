@@ -58,14 +58,14 @@ class Authenticate extends Middleware
     }
 
     protected $except = [
-        '/api/auth/login',
-        '/api/auth/logout'
+        '/api/admin/auth/login',
+        '/api/admin/auth/logout'
     ];
 
     protected $exceptInterface = [
-        '/api/user/detail',
-        '/api/auth/login',
-        '/api/auth/logout',
-        '/api/permission/tree',
+        '/api/admin/user/detail',
+        '/api/admin/auth/login',
+        '/api/admin/auth/logout',
+        '/api/admin/permission/tree',
     ];
 }
