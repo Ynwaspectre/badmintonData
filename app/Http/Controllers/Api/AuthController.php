@@ -26,12 +26,18 @@ class AuthController extends Controller
         if (!$accessToken = auth()->attempt($credentials)) {
             return ApiFormatResponse::error('用户名或密码错误');
         }
+        
+        /** @var \App\Models\User $user */
         $user = auth()->user();
-        $user->last_login_time = date('Y-m-d H:i:s');
-        $user->save();
-        if ($user->enable == 0) {
+        
+        // Check if user is disabled before updating login time
+        if (!$user->enable) {
             return ApiFormatResponse::error('该用户已被禁用');
         }
+        
+        $user->last_login_time = date('Y-m-d H:i:s');
+        $user->save();
+        
         return ApiFormatResponse::success('登录成功', compact('accessToken'));
     }
 

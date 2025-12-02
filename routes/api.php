@@ -58,12 +58,15 @@ Route::group([
     Route::post('permission/store', [\App\Http\Controllers\API\Admin\PermissionController::class, 'store']);
     Route::get('permission/validateMenu', [\App\Http\Controllers\API\Admin\PermissionController::class, 'validateMenu']);
 
-
-    // 比赛管理接口
-    Route::get('match/index', [\App\Http\Controllers\Api\Badminton\MatchCenter\MatchController::class, 'index']);
-    Route::get('match/show/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\MatchController::class, 'show']);
-    Route::post('match/store', [\App\Http\Controllers\Api\Badminton\MatchCenter\MatchController::class, 'store']);
-    Route::post('match/update/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\MatchController::class, 'update']);
-    Route::post('match/destroy/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\MatchController::class, 'destroy']);
+    // 球员管理路由
+    Route::get('player/index', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'index']);
+    Route::get('player/show/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'show']);
+    Route::post('player/store', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'store']);
+    Route::post('player/update/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'update']);
+    Route::delete('player/destroy/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'destroy']);
+    Route::post('player/batch-destroy', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'batchDestroy']);
+    Route::get('player/countries', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'getCountries']);
+    Route::get('player/sid/{sid}', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'getBySid']);
+    Route::get('player/statistics', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'statistics']);
 
 });

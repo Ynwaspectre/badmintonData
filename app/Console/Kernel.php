@@ -4,6 +4,7 @@ namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\Log;
 
 class Kernel extends ConsoleKernel
 {
@@ -15,7 +16,19 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // 每周日凌晨2点执行球员数据爬取任务
+        $schedule->command('spider:fetch-player --new --save')
+            ->weekly()
+            ->sundays()
+            ->at('02:00')
+            ->timezone('Asia/Shanghai')
+            ->withoutOverlapping()
+            ->onSuccess(function () {
+                Log::info('定时任务：球员数据爬取成功');
+            })
+            ->onFailure(function () {
+                Log::error('定时任务：球员数据爬取失败');
+            });
     }
 
     /**
