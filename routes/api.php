@@ -69,4 +69,11 @@ Route::group([
     Route::get('player/sid/{sid}', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'getBySid']);
     Route::get('player/statistics', [\App\Http\Controllers\Api\Badminton\MatchCenter\PlayerController::class, 'statistics']);
 
+    // 赛事管理路由
+    Route::get('tournament/index', [\App\Http\Controllers\Api\Badminton\MatchCenter\TournamentController::class, 'index']);
+    Route::get('tournament/show/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\TournamentController::class, 'show']);
+    Route::post('tournament/store', [\App\Http\Controllers\Api\Badminton\MatchCenter\TournamentController::class, 'store']);
+    Route::post('tournament/update/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\TournamentController::class, 'update']);
+    Route::delete('tournament/destroy/{id}', [\App\Http\Controllers\Api\Badminton\MatchCenter\TournamentController::class, 'destroy']);
+
 });

@@ -29,6 +29,20 @@ class Kernel extends ConsoleKernel
             ->onFailure(function () {
                 Log::error('定时任务：球员数据爬取失败');
             });
+
+        // 每周一凌晨3点抓取赛事
+        $schedule->command('spider:fetch-tournament')
+            ->weekly()
+            ->mondays()
+            ->at('03:00')
+            ->timezone('Asia/Shanghai')
+            ->withoutOverlapping()
+            ->onSuccess(function () {
+                Log::info('定时任务：赛事数据爬取成功');
+            })
+            ->onFailure(function () {
+                Log::error('定时任务：赛事数据爬取失败');
+            });
     }
 
     /**
