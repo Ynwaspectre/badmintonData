@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Match extends Model
+class Game extends Model
 {
     use HasFactory;
 
@@ -27,8 +27,10 @@ class Match extends Model
         'winner_id',
         'loser_id',
         'retired_side',
-        'retired_id',
+        'retired_id'
     ];
+
+   
 
     public function tournament()
     {
@@ -39,4 +41,25 @@ class Match extends Model
     {
         return $this->hasMany(MatchSet::class, 'match_id');
     }
+
+    public function playerA()
+    {
+        return $this->belongsTo(Player::class, 'player_a_id');
+    }
+
+    public function playerB()
+    {
+        return $this->belongsTo(Player::class, 'player_b_id');
+    }
+
+    public function teamA()
+    {
+        return $this->belongsTo(Team::class, 'team_a_id');
+    }
+
+    public function teamB()
+    {
+        return $this->belongsTo(Team::class, 'team_b_id');
+    }
 }
+

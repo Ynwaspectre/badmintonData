@@ -7,7 +7,7 @@ use App\Services\FileService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
-use App\Models\Match;
+use App\Models\Game;
 use App\Models\MatchSet;
 use App\Models\Player;
 use App\Models\Team;
@@ -297,7 +297,7 @@ class TournamentSpiderService
             'end_date' => $date,
         ];
 
-        $match = Match::updateOrCreate($attributes, $values);
+        $match = Game::updateOrCreate($attributes, $values);
         Log::info("Saved Match: {$matchType} - {$roundName} - ID: {$match->id}");
 
         // 8. Parse and Save Sets
