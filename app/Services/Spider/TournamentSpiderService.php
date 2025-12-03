@@ -3,159 +3,418 @@
 namespace App\Services\Spider;
 
 use App\Models\Tournament;
+use App\Services\FileService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use App\Services\FileService;
+use Carbon\Carbon;
+use App\Models\Match;
+use App\Models\MatchSet;
+use App\Models\Player;
+use App\Models\Team;
 
-/**
- * 赛事爬虫服务
- */
 class TournamentSpiderService
 {
-    /**
-     * 赛事页面URL模板
-     */
-    private string $tournamentUrlTemplate = 'https://www.badmintoncn.com/tournament.php?tid=';
-
-    /**
-     * Cookie存储文件路径
-     */
-    private string $cookieFile;
-
-    /**
-     * 文件服务
-     */
-    private FileService $fileService;
-
-    /**
-     * User-Agent 列表
-     */
-    private array $userAgents = [
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    ];
+    protected $baseUrl = 'https://www.badmintoncn.com/tournament.php';
+    protected $cookie = '';
+    protected $fileService;
+    protected $cookieFile;
 
     public function __construct(FileService $fileService)
     {
-        $this->cookieFile = storage_path('app/spider_cookies.txt');
         $this->fileService = $fileService;
+        $this->cookieFile = storage_path('app/spider_cookies.txt');
+        $this->loadCookieFromFile();
     }
 
-    /**
-     * 获取随机User-Agent
-     */
-    private function getRandomUserAgent(): string
+    protected function loadCookieFromFile()
     {
-        return $this->userAgents[array_rand($this->userAgents)];
+        if (file_exists($this->cookieFile)) {
+            $this->cookie = trim(file_get_contents($this->cookieFile));
+        }
     }
 
-    /**
-     * 抓取单个赛事
-     * 
-     * @param int $tid 赛事ID
-     * @param bool $saveToDb 是否保存到数据库
-     * @return array
-     */
-    public function fetchTournament(int $tid, bool $saveToDb = false): array
+    public function setCookie(string $cookie)
     {
+        $this->cookie = $cookie;
+    }
+
+    public function fetchUntilNoData(int $startTid = 0, int $maxFails = 5)
+    {
+        $tid = $startTid ?: (Tournament::getMaxTid() + 1);
+        $failCount = 0;
+
+        while ($failCount < $maxFails) {
+            Log::info("Fetching Tournament TID: {$tid}");
+            $success = $this->fetchTournament($tid);
+
+            if ($success) {
+                $failCount = 0;
+            } else {
+                $failCount++;
+                Log::warning("Failed to fetch TID: {$tid}. Fail count: {$failCount}");
+            }
+            
+            $tid++;
+            sleep(1); // Avoid rate limiting
+        }
+    }
+
+    public function fetchTournament(int $tid): bool
+    {
+        $url = $this->baseUrl . '?tid=' . $tid;
+        
         try {
-            $url = $this->tournamentUrlTemplate . $tid;
-            Log::info('开始抓取赛事信息', ['tid' => $tid, 'url' => $url]);
-
-            // 1. 获取页面内容 (复用BbsSpiderService的逻辑，这里简化为直接Http调用，实际建议提取公共Fetcher)
             $response = Http::withHeaders([
-                'User-Agent' => $this->getRandomUserAgent(),
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Cookie' => $this->cookie,
                 'Referer' => 'https://www.badmintoncn.com/',
-                'Cookie' => file_exists($this->cookieFile) ? trim(file_get_contents($this->cookieFile)) : '',
             ])->timeout(30)->get($url);
 
             if (!$response->successful()) {
-                throw new \Exception("HTTP请求失败，状态码: {$response->status()}");
+                return false;
             }
 
-            $html = $response->body();
+            $html = mb_convert_encoding($response->body(), 'UTF-8', 'GBK');
             
-            // 转换编码
-            $html = mb_convert_encoding($html, 'UTF-8', 'GBK');
-
-            if (empty($html)) {
-                throw new \Exception('页面内容为空');
+            if (strpos($html, '没有找到相关赛事') !== false || strpos($html, '赛事不存在') !== false) {
+                return false;
             }
 
-            // 2. 解析数据
-            $data = $this->parseTournamentHtml($html, $tid);
-
-            // 3. 验证有效性 (比如必须有名字)
-            if (empty($data['name'])) {
-                // 有些ID可能不存在，或者页面结构不对
-                // 如果页面提示"不存在"或类似，返回失败
-                if (strpos($html, '没有找到') !== false || strpos($html, '不存在') !== false) {
-                    return ['success' => false, 'message' => '赛事不存在'];
-                }
-                throw new \Exception('解析失败，未找到赛事名称');
+            $data = $this->parseTournamentHtml($html);
+            if (!$data) {
+                return false;
             }
+            
+            $data['tid'] = $tid;
 
-            // 4. 下载图片
-            if (!empty($data['logo_url']) && $saveToDb) {
-                try {
-                    $localPath = $this->fileService->downloadImage(
-                        $data['logo_url'], 
-                        'uploads/tournaments', 
-                        (string)$tid
-                    );
-                    
-                    if ($localPath) {
-                        $data['logo_url'] = $localPath;
-                    }
-                } catch (\Exception $e) {
-                    Log::warning('赛事图片下载失败', ['tid' => $tid, 'error' => $e->getMessage()]);
+            if (!empty($data['logo_url'])) {
+                $localPath = $this->fileService->downloadImage($data['logo_url'], 'uploads/tournaments');
+                if ($localPath) {
+                    $data['logo_url'] = $localPath;
                 }
             }
 
-            // 5. 保存
-            $tournament = null;
-            if ($saveToDb) {
-                $tournament = Tournament::createOrUpdateByTid($data);
-                Log::info('赛事保存成功', ['tid' => $tid, 'id' => $tournament->id]);
-            }
-
-            return [
-                'success' => true,
-                'message' => '抓取成功',
-                'data' => $data,
-                'tournament' => $tournament
-            ];
+            Tournament::createOrUpdateByTid($data);
+            return true;
 
         } catch (\Exception $e) {
-            Log::error('抓取赛事失败', ['tid' => $tid, 'error' => $e->getMessage()]);
-            return ['success' => false, 'message' => $e->getMessage()];
+            Log::error("Spider Exception (TID: $tid): " . $e->getMessage());
+            return false;
         }
     }
 
-    /**
-     * 解析HTML
-     */
-    private function parseTournamentHtml(string $html, int $tid): array
+    public function fetchMatches(Tournament $tournament)
     {
-        $data = [
-            'tid' => $tid,
-            'name' => null,
-            'logo_url' => null,
-            'grade' => null, // 注意：Model里是 grade，之前代码可能是 level
-            'start_date' => null,
-            'end_date' => null,
-            'location' => null,
-            'prize_money' => null,
+        if (!$tournament->start_date || !$tournament->end_date) {
+            Log::warning("Tournament {$tournament->id} missing dates, skipping matches.");
+            return;
+        }
+
+        $startDate = Carbon::parse($tournament->start_date);
+        $endDate = Carbon::parse($tournament->end_date);
+        $currentDate = $endDate->copy();
+        $depth = 1; // Assuming last day is finals (depth 1)
+
+        Log::info("Starting match fetch for Tournament {$tournament->name} (ID: {$tournament->id})");
+
+        while ($currentDate->gte($startDate)) {
+            $dateStr = $currentDate->format('Y-m-d');
+            $this->fetchMatchDay($tournament, $dateStr, $depth);
+
+            $currentDate->subDay();
+            $depth++;
+        }
+    }
+
+    protected function fetchMatchDay(Tournament $tournament, string $date, int $depth)
+    {
+        $url = "https://www.badmintoncn.com/tournament_match.php?tid={$tournament->tid}&date={$date}";
+        
+        try {
+            $response = Http::withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Cookie' => $this->cookie,
+                'Referer' => "https://www.badmintoncn.com/tournament.php?tid={$tournament->tid}",
+            ])->timeout(30)->get($url);
+
+            if ($response->successful()) {
+                $html = mb_convert_encoding($response->body(), 'UTF-8', 'GBK');
+                $this->parseMatchHtml($html, $tournament, $date, $depth);
+            } else {
+                Log::warning("Failed to fetch matches for {$date}: Status {$response->status()}");
+            }
+        } catch (\Exception $e) {
+            Log::error("Exception fetching matches for {$date}: " . $e->getMessage());
+        }
+    }
+
+    protected function parseMatchHtml(string $html, Tournament $tournament, string $date, int $depth)
+    {
+        preg_match_all('/<tr[^>]*id="m(\d+)"[^>]*>(.*?)<\/tr>/s', $html, $matches);
+        
+        if (empty($matches[0])) {
+            return;
+        }
+
+        foreach ($matches[2] as $index => $rowHtml) {
+            try {
+                $this->processMatchRow($rowHtml, $tournament, $date, $depth);
+            } catch (\Exception $e) {
+                Log::error("Error processing match row: " . $e->getMessage());
+            }
+        }
+    }
+
+    protected function processMatchRow(string $html, Tournament $tournament, string $date, int $depth)
+    {
+        // 1. Parse Type and Round
+        preg_match('/<strong>(.*?)<\/strong>/', $html, $typeMatch);
+        preg_match('/<span[^>]*>\s*(.*?)\s*<\/span>/s', $html, $roundMatch);
+        
+        $typeCn = $typeMatch[1] ?? '';
+        $roundName = trim(strip_tags($roundMatch[1] ?? ''));
+        
+        $typeMap = [
+            '男单' => 'MS', '女单' => 'WS', 
+            '男双' => 'MD', '女双' => 'WD', '混双' => 'XD'
+        ];
+        $matchType = $typeMap[$typeCn] ?? null;
+        
+        if (!$matchType) {
+            return;
+        }
+
+        // 2. Parse Players
+        $parts = explode('player_all_div_l', $html);
+        if (count($parts) < 2) {
+            return;
+        }
+        
+        $subParts = explode('player_all_div_r', $parts[1]);
+        $leftHtml = $subParts[0]; // 左边 (A)
+        $rightHtml = isset($subParts[1]) ? $subParts[1] : ''; // 右边 (B)
+
+        $playersA = $this->extractPlayersFromDiv($leftHtml);
+        $playersB = $this->extractPlayersFromDiv($rightHtml);
+
+        if (empty($playersA) || empty($playersB)) {
+            return;
+        }
+
+        // 3. Parse Score & Duration
+        preg_match('/<strong style="font-size:20px">\s*(\d+)\s*-\s*(\d+)\s*<\/strong>/', $html, $scoreMatch);
+        if (empty($scoreMatch)) {
+            $scoreASets = 0;
+            $scoreBSets = 0;
+        } else {
+            $scoreASets = (int)$scoreMatch[1];
+            $scoreBSets = (int)$scoreMatch[2];
+        }
+
+        preg_match('/<img[^>]*time4.png[^>]*>(\d+)m/', $html, $durationMatch);
+        $durationMinutes = isset($durationMatch[1]) ? (int)$durationMatch[1] : null;
+
+        // 4. Retired / Walkover
+        preg_match('/Retired/i', $html, $retiredMatch);
+        $isRetired = !empty($retiredMatch);
+        
+        preg_match('/Walkover/i', $html, $walkoverMatch);
+        $isWalkover = !empty($walkoverMatch);
+
+        // 5. Resolve Entrants
+        $entrantA = $this->resolveEntrant($playersA, $matchType);
+        $entrantB = $this->resolveEntrant($playersB, $matchType);
+
+        if (!$entrantA || !$entrantB) {
+            return;
+        }
+
+        // 6. Determine Winner
+        $winnerSide = null;
+        $winnerId = null;
+        $loserId = null;
+        $retiredSide = null;
+        $retiredId = null;
+
+        if ($scoreASets > $scoreBSets) {
+            $winnerSide = 'A';
+            $winnerId = $entrantA['id'];
+            $loserId = $entrantB['id'];
+            if ($isRetired) {
+                $retiredSide = 'B';
+                $retiredId = $entrantB['id'];
+            }
+        } elseif ($scoreBSets > $scoreASets) {
+            $winnerSide = 'B';
+            $winnerId = $entrantB['id'];
+            $loserId = $entrantA['id'];
+            if ($isRetired) {
+                $retiredSide = 'A';
+                $retiredId = $entrantA['id'];
+            }
+        } elseif ($isWalkover) {
+            if (strpos($leftHtml, 'green.png') !== false) {
+                $winnerSide = 'A';
+                $winnerId = $entrantA['id'];
+                $loserId = $entrantB['id'];
+                $retiredSide = 'B'; 
+                $retiredId = $entrantB['id'];
+            } elseif (strpos($rightHtml, 'green.png') !== false) {
+                $winnerSide = 'B';
+                $winnerId = $entrantB['id'];
+                $loserId = $entrantA['id'];
+                $retiredSide = 'A';
+                $retiredId = $entrantA['id'];
+            }
+        }
+
+        // 7. Save Match
+        $attributes = [
+            'tournament_id' => $tournament->id,
+            'match_type' => $matchType,
+            'round_name' => $roundName,
         ];
 
-        // 1. 提取名称
+        if ($matchType == 'MS' || $matchType == 'WS') {
+            $attributes['player_a_id'] = $entrantA['id'];
+            $attributes['player_b_id'] = $entrantB['id'];
+        } else {
+            $attributes['team_a_id'] = $entrantA['id'];
+            $attributes['team_b_id'] = $entrantB['id'];
+        }
+
+        $values = [
+            'round_depth' => $depth,
+            'duration_minutes' => $durationMinutes,
+            'score_a_sets' => $scoreASets,
+            'score_b_sets' => $scoreBSets,
+            'winner_side' => $winnerSide,
+            'winner_id' => $winnerId,
+            'loser_id' => $loserId,
+            'retired_side' => $retiredSide,
+            'retired_id' => $retiredId,
+            'start_date' => $date,
+            'end_date' => $date,
+        ];
+
+        $match = Match::updateOrCreate($attributes, $values);
+        Log::info("Saved Match: {$matchType} - {$roundName} - ID: {$match->id}");
+
+        // 8. Parse and Save Sets
+        preg_match('/<div style="color:#999;margin-top:5px">\s*([\d\-\,\s]+)\s*(?:Retired|Walkover)?<\/div>/', $html, $setsMatch);
+        if (!empty($setsMatch[1])) {
+            $setsStr = $setsMatch[1];
+            $sets = explode(',', $setsStr);
+            
+            $match->sets()->delete();
+
+            foreach ($sets as $index => $setScore) {
+                $setScore = trim($setScore);
+                if (strpos($setScore, '-') !== false) {
+                    [$scoreA, $scoreB] = explode('-', $setScore);
+                    $scoreA = (int)$scoreA;
+                    $scoreB = (int)$scoreB;
+                    
+                    $setWinner = null;
+                    if ($scoreA > $scoreB) $setWinner = 'A';
+                    if ($scoreB > $scoreA) $setWinner = 'B';
+
+                    MatchSet::create([
+                        'match_id' => $match->id,
+                        'set_order' => $index + 1,
+                        'score_a' => $scoreA,
+                        'score_b' => $scoreB,
+                        'winner_side' => $setWinner,
+                    ]);
+                }
+            }
+        }
+    }
+
+    private function extractPlayersFromDiv(string $html)
+    {
+        preg_match_all('/sid=(\d+)/i', $html, $matches);
+        
+        $sids = array_unique($matches[1] ?? []);
+        $players = [];
+        
+        foreach ($sids as $sid) {
+            $name = "Player {$sid}";
+            
+            if (preg_match("/sid={$sid}[^>]*>(?:<[^>]+>)*\s*([^<]+?)\s*<\/a>/iu", $html, $nameMatch)) {
+                $rawName = trim($nameMatch[1]);
+                $cleanName = preg_replace('/^[\(\[]\d+[\)\]]\s*/', '', $rawName);
+                if (!empty($cleanName)) {
+                    $name = $cleanName;
+                }
+            }
+            
+            $players[] = [
+                'sid' => $sid,
+                'name' => $name
+            ];
+        }
+        
+        return $players;
+    }
+
+    private function resolveEntrant(array $playerDataList, string $matchType)
+    {
+        if (empty($playerDataList)) return null;
+
+        // 1. Ensure Players Exist
+        $playerIds = [];
+        foreach ($playerDataList as $pData) {
+            $player = Player::firstOrCreate(
+                ['sid' => $pData['sid']],
+                [
+                    'name_cn' => $pData['name'],
+                    'name_en' => $pData['name'], 
+                    'gender' => 'M', 
+                    'country_code' => 'CHN', 
+                    'handedness' => 'RIGHT'
+                ]
+            );
+            $playerIds[] = $player->id;
+        }
+
+        // Single Match
+        if ($matchType == 'MS' || $matchType == 'WS') {
+            return ['id' => $playerIds[0]];
+        }
+
+        // Double Match
+        if (count($playerIds) < 2) return null;
+        
+        $id1 = $playerIds[0];
+        $id2 = $playerIds[1];
+        
+        $p1Id = $id1 < $id2 ? $id1 : $id2;
+        $p2Id = $id1 < $id2 ? $id2 : $id1;
+
+        $team = Team::firstOrCreate(
+            [
+                'player_1_id' => $p1Id,
+                'player_2_id' => $p2Id,
+            ],
+            [
+                'type' => $matchType,
+                'country_code' => 'UNK',
+                'name' => null
+            ]
+        );
+
+        return ['id' => $team->id];
+    }
+
+    protected function parseTournamentHtml(string $html)
+    {
+        $data = [];
+        
         if (preg_match('/<strong style="font-size:22px;line-height:28px">(.*?)<\/strong>/is', $html, $matches)) {
-            $data['name'] = trim($matches[1]);
-        } elseif (preg_match('/<title>(.*?) - /is', $html, $matches)) {
             $data['name'] = trim($matches[1]);
         }
 
-        // 2. 提取图片
         if (preg_match('/<img src=\'([^\']+)\' hspace="5" width="100"\/>/is', $html, $matches)) {
             $url = $matches[1];
             if (!str_starts_with($url, 'http')) {
@@ -164,96 +423,35 @@ class TournamentSpiderService
             $data['logo_url'] = $url;
         }
 
-        // 3. 提取级别
         if (preg_match('/赛事级别：([^（<"]+)/u', $html, $matches)) {
             $data['grade'] = trim($matches[1]);
         }
 
-        // 4. 提取奖金
         if (preg_match('/赛事奖金：([^）<"]+)/u', $html, $matches)) {
-            // 只保留数字
             $data['prize_money'] = preg_replace('/[^\d]/', '', $matches[1]);
         }
 
-        // 5. 提取时间
-        // 格式：2022年 03月08日-03月13日
         if (preg_match('/比赛时间：(\d{4}年\s*\d{1,2}月\d{1,2}日)-(\d{1,2}月\d{1,2}日)/u', $html, $matches)) {
-            // Start
             $startStr = str_replace(['年', '月', '日', ' '], ['-', '-', '', ''], $matches[1]);
-            // 处理可能的格式问题，如 2022-03-08
-            $startDate = date('Y-m-d', strtotime($startStr));
-            $data['start_date'] = $startDate;
-
-            // End
-            $year = date('Y', strtotime($startDate));
+            $data['start_date'] = date('Y-m-d', strtotime($startStr));
+            $year = date('Y', strtotime($data['start_date']));
             $endPart = str_replace(['月', '日', ' '], ['-', '', ''], $matches[2]);
             $data['end_date'] = date('Y-m-d', strtotime($year . '-' . $endPart));
         } elseif (preg_match('/比赛时间：(\d{4}年\s*\d{1,2}月\d{1,2}日)/u', $html, $matches)) {
-            // 只有开始时间的情况
             $startStr = str_replace(['年', '月', '日', ' '], ['-', '-', '', ''], $matches[1]);
             $data['start_date'] = date('Y-m-d', strtotime($startStr));
             $data['end_date'] = $data['start_date'];
         }
 
-        // 6. 提取地点 (尝试从标题或内容中提取，但HTML中没有明确字段)
-        // 可以尝试从名称中提取，或者留空
         if (preg_match('/(德国|全英|中国|马来西亚|印尼|印度|泰国|新加坡|日本|韩国|丹麦|法国)/u', $data['name'] ?? '', $matches)) {
             $data['location'] = $matches[1];
         }
 
         return $data;
     }
-
-    /**
-     * 批量抓取直到没有新数据
-     */
-    public function fetchUntilNoData(bool $saveToDb = true, int $maxFails = 10, ?callable $callback = null): array
+    
+    private function parseDate(string $dateStr): ?string
     {
-        // 获取数据库最大TID
-        $startTid = Tournament::getMaxTid() + 1;
-      
-
-        $currentTid = $startTid;
-        $consecutiveFails = 0;
-        $totalSuccess = 0;
-        $totalFail = 0;
-
-        while ($consecutiveFails < $maxFails) {
-            $result = $this->fetchTournament($currentTid, $saveToDb);
-
-            if ($result['success']) {
-                $totalSuccess++;
-                $consecutiveFails = 0; // 重置失败计数
-            } else {
-                $totalFail++;
-                $consecutiveFails++;
-            }
-
-            if ($callback) {
-                $callback([
-                    'tid' => $currentTid,
-                    'success' => $result['success'],
-                    'name' => $result['data']['name'] ?? 'Unknown',
-                    'total_success' => $totalSuccess,
-                    'total_fail' => $totalFail,
-                    'consecutive_fails' => $consecutiveFails
-                ]);
-            }
-
-            $currentTid++;
-            sleep(1); // 礼貌爬取
-        }
-
-        return [
-            'success' => true,
-            'data' => [
-                'start_tid' => $startTid,
-                'end_tid' => $currentTid - 1,
-                'total' => $totalSuccess + $totalFail,
-                'success_count' => $totalSuccess,
-                'fail_count' => $totalFail
-            ]
-        ];
+        return null;
     }
 }
-

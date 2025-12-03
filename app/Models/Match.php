@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Match extends Model
+{
+    use HasFactory;
+
+    protected $table = 'md_matches';
+
+    protected $fillable = [
+        'tournament_id',
+        'match_type', // MS, WS, MD, WD, XD
+        'round_name',
+        'round_depth',
+        'duration_minutes',
+        'player_a_id',
+        'team_a_id',
+        'player_b_id',
+        'team_b_id',
+        'score_a_sets',
+        'score_b_sets',
+        'winner_side',
+        'winner_id',
+        'loser_id',
+        'retired_side',
+        'retired_id',
+    ];
+
+    public function tournament()
+    {
+        return $this->belongsTo(Tournament::class);
+    }
+
+    public function sets()
+    {
+        return $this->hasMany(MatchSet::class, 'match_id');
+    }
+}
