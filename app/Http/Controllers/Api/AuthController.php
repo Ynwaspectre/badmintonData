@@ -62,5 +62,15 @@ class AuthController extends Controller
         return ApiFormatResponse::success('退出成功');
     }
 
-
+    /**
+     * Refresh a token.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function refresh()
+    {
+        return ApiFormatResponse::success('刷新成功', [
+            'accessToken' => auth()->refresh()
+        ]);
+    }
 }

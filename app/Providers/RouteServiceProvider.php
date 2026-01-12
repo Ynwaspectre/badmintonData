@@ -38,7 +38,7 @@ class RouteServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
 
         $this->routes(function () {
-            // 后台管理API - 需要认证
+            // 后台管理API
             Route::prefix('api/admin')
                 ->middleware('api')
                 ->namespace($this->namespace)

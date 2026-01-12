@@ -11,12 +11,18 @@ class Game extends Model
 
     protected $table = 'md_matches';
 
+    // Match Status Constants
+    const STATUS_COMPLETED = 1; // 正常完赛
+    const STATUS_RETIRED = 2;   // 中途退赛
+    const STATUS_WALKOVER = 3;  // 赛前退赛 (Walkover)
+
     protected $fillable = [
         'tournament_id',
         'match_type', // MS, WS, MD, WD, XD
         'round_name',
         'round_depth',
         'duration_minutes',
+        'status', // Added status
         'player_a_id',
         'team_a_id',
         'player_b_id',
@@ -62,4 +68,3 @@ class Game extends Model
         return $this->belongsTo(Team::class, 'team_b_id');
     }
 }
-

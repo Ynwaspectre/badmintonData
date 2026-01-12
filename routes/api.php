@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Route;
 | Admin API Routes
 |--------------------------------------------------------------------------
 |
-| 后台管理API路由，需要认证
-| 访问路径前缀：/api/admin
+| 后台管理API路由
+| 访问路径前缀：/api
 | 这些路由用于后台管理系统，需要登录验证
 |
 */
@@ -18,10 +18,16 @@ use App\Http\Controllers\Api\AuthController;
 
 
 Route::group([
-    'middleware' => ['api', 'auth:api'],
+    'middleware' => ['api'],
     'prefix' => 'auth'
 ], function ($router) {
     Route::post('login', [AuthController::class, 'login']);
+});
+
+Route::group([
+    'middleware' => ['api', 'auth:api'],
+    'prefix' => 'auth'
+], function ($router) {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('refresh', [AuthController::class, 'refresh']);
     Route::post('me', [AuthController::class, 'me']);
@@ -30,6 +36,7 @@ Route::group([
 
 Route::group([
     'middleware' => ['api', 'auth:api'],
+ 
 ], function ($router) {
 
     Route::post('/upload', [\App\Http\Controllers\API\Admin\FileController::class, 'upload']);

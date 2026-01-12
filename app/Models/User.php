@@ -54,6 +54,15 @@ class User extends Authenticatable implements JWTSubject
         'last_login_time',
     ];
 
+    /**
+     * Get the name of the unique identifier for the user.
+     *
+     * @return string
+     */
+    public function username()
+    {
+        return 'username';
+    }
 
     public function setPasswordAttribute($value)
     {

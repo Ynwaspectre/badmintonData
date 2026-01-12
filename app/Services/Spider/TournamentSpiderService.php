@@ -11,6 +11,7 @@ use App\Models\Game;
 use App\Models\MatchSet;
 use App\Models\Player;
 use App\Models\Team;
+use App\Models\SpiderLog;
 
 class TournamentSpiderService
 {
@@ -71,17 +72,20 @@ class TournamentSpiderService
             ])->timeout(30)->get($url);
 
             if (!$response->successful()) {
+                $this->logError('tournament', $url, 'http_error', "tid:{$tid}", "Status: {$response->status()}");
                 return false;
             }
 
             $html = mb_convert_encoding($response->body(), 'UTF-8', 'GBK');
             
             if (strpos($html, '没有找到相关赛事') !== false || strpos($html, '赛事不存在') !== false) {
+                // This is expected for end of data, maybe not an error log needed unless debugging
                 return false;
             }
 
             $data = $this->parseTournamentHtml($html);
             if (!$data) {
+                $this->logError('tournament', $url, 'parse_error', "tid:{$tid}", "Failed to parse tournament HTML");
                 return false;
             }
             
@@ -91,6 +95,8 @@ class TournamentSpiderService
                 $localPath = $this->fileService->downloadImage($data['logo_url'], 'uploads/tournaments');
                 if ($localPath) {
                     $data['logo_url'] = $localPath;
+                } else {
+                     $this->logError('tournament', $data['logo_url'], 'download_fail', "tid:{$tid}", "Failed to download logo");
                 }
             }
 
@@ -99,6 +105,7 @@ class TournamentSpiderService
 
         } catch (\Exception $e) {
             Log::error("Spider Exception (TID: $tid): " . $e->getMessage());
+            $this->logError('tournament', $url, 'exception', "tid:{$tid}", $e->getMessage());
             return false;
         }
     }
@@ -107,6 +114,7 @@ class TournamentSpiderService
     {
         if (!$tournament->start_date || !$tournament->end_date) {
             Log::warning("Tournament {$tournament->id} missing dates, skipping matches.");
+            $this->logError('match', null, 'missing_dates', "tid:{$tournament->id}", "Tournament missing start/end date");
             return;
         }
 
@@ -142,9 +150,11 @@ class TournamentSpiderService
                 $this->parseMatchHtml($html, $tournament, $date, $depth);
             } else {
                 Log::warning("Failed to fetch matches for {$date}: Status {$response->status()}");
+                 $this->logError('match', $url, 'http_error', "tid:{$tournament->id}|date:{$date}", "Status: {$response->status()}");
             }
         } catch (\Exception $e) {
             Log::error("Exception fetching matches for {$date}: " . $e->getMessage());
+             $this->logError('match', $url, 'exception', "tid:{$tournament->id}|date:{$date}", $e->getMessage());
         }
     }
 
@@ -153,6 +163,8 @@ class TournamentSpiderService
         preg_match_all('/<tr[^>]*id="m(\d+)"[^>]*>(.*?)<\/tr>/s', $html, $matches);
         
         if (empty($matches[0])) {
+             // No matches found for this day, possibly normal (rest day) or error
+             // logging might be too noisy if it's just a rest day
             return;
         }
 
@@ -161,6 +173,7 @@ class TournamentSpiderService
                 $this->processMatchRow($rowHtml, $tournament, $date, $depth);
             } catch (\Exception $e) {
                 Log::error("Error processing match row: " . $e->getMessage());
+                 $this->logError('match', null, 'parse_error', "tid:{$tournament->id}|date:{$date}", "Row processing error: " . $e->getMessage(), ['html' => substr($rowHtml, 0, 500)]);
             }
         }
     }
@@ -187,6 +200,7 @@ class TournamentSpiderService
         // 2. Parse Players
         $parts = explode('player_all_div_l', $html);
         if (count($parts) < 2) {
+             $this->logError('match', null, 'html_structure_error', "tid:{$tournament->id}", "Could not split player divs", ['html' => substr($html, 0, 200)]);
             return;
         }
         
@@ -198,6 +212,7 @@ class TournamentSpiderService
         $playersB = $this->extractPlayersFromDiv($rightHtml);
 
         if (empty($playersA) || empty($playersB)) {
+             $this->logError('match', null, 'missing_players', "tid:{$tournament->id}", "Missing players in match row", ['html' => substr($html, 0, 200)]);
             return;
         }
 
@@ -214,57 +229,54 @@ class TournamentSpiderService
         preg_match('/<img[^>]*time4.png[^>]*>(\d+)m/', $html, $durationMatch);
         $durationMinutes = isset($durationMatch[1]) ? (int)$durationMatch[1] : null;
 
-        // 4. Retired / Walkover
+        // 4. Retired / Walkover Status
         preg_match('/Retired/i', $html, $retiredMatch);
         $isRetired = !empty($retiredMatch);
         
         preg_match('/Walkover/i', $html, $walkoverMatch);
         $isWalkover = !empty($walkoverMatch);
 
+        $status = Game::STATUS_COMPLETED;
+        if ($isRetired) {
+            $status = Game::STATUS_RETIRED;
+        } elseif ($isWalkover) {
+            $status = Game::STATUS_WALKOVER;
+        }
+
         // 5. Resolve Entrants
         $entrantA = $this->resolveEntrant($playersA, $matchType);
         $entrantB = $this->resolveEntrant($playersB, $matchType);
 
         if (!$entrantA || !$entrantB) {
+             $this->logError('match', null, 'resolve_entrant_fail', "tid:{$tournament->id}", "Could not resolve entrants");
             return;
         }
 
-        // 6. Determine Winner
-        $winnerSide = null;
-        $winnerId = null;
-        $loserId = null;
+        // 6. Determine Winner (A is always winner on the left)
+        // 网站逻辑：左侧是晋级方(Winner)，右侧是淘汰/退赛方(Loser)
+        // 除非特殊情况，否则默认 A=Winner, B=Loser
+        $winnerSide = 'A';
+        $winnerId = $entrantA['id'];
+        $loserId = $entrantB['id'];
+        
         $retiredSide = null;
         $retiredId = null;
 
-        if ($scoreASets > $scoreBSets) {
-            $winnerSide = 'A';
-            $winnerId = $entrantA['id'];
-            $loserId = $entrantB['id'];
-            if ($isRetired) {
-                $retiredSide = 'B';
-                $retiredId = $entrantB['id'];
-            }
-        } elseif ($scoreBSets > $scoreASets) {
-            $winnerSide = 'B';
-            $winnerId = $entrantB['id'];
-            $loserId = $entrantA['id'];
-            if ($isRetired) {
-                $retiredSide = 'A';
-                $retiredId = $entrantA['id'];
-            }
-        } elseif ($isWalkover) {
-            if (strpos($leftHtml, 'green.png') !== false) {
-                $winnerSide = 'A';
-                $winnerId = $entrantA['id'];
-                $loserId = $entrantB['id'];
-                $retiredSide = 'B'; 
-                $retiredId = $entrantB['id'];
-            } elseif (strpos($rightHtml, 'green.png') !== false) {
+        if ($status === Game::STATUS_RETIRED) {
+            // 如果是 Retired，右侧（B）是退赛方
+            $retiredSide = 'B';
+            $retiredId = $entrantB['id'];
+        } elseif ($status === Game::STATUS_WALKOVER) {
+            // 如果是 Walkover，右侧（B）是弃权方
+            $retiredSide = 'B';
+            $retiredId = $entrantB['id'];
+        } else {
+            // 正常完赛，校验一下分数，虽然网站结构通常左侧赢，但以防万一
+            if ($scoreBSets > $scoreASets) {
+                // 如果 B 赢了（极少见，如果网站结构变了），交换
                 $winnerSide = 'B';
                 $winnerId = $entrantB['id'];
                 $loserId = $entrantA['id'];
-                $retiredSide = 'A';
-                $retiredId = $entrantA['id'];
             }
         }
 
@@ -293,12 +305,11 @@ class TournamentSpiderService
             'loser_id' => $loserId,
             'retired_side' => $retiredSide,
             'retired_id' => $retiredId,
-            'start_date' => $date,
-            'end_date' => $date,
+            'status' => $status,
         ];
 
         $match = Game::updateOrCreate($attributes, $values);
-        Log::info("Saved Match: {$matchType} - {$roundName} - ID: {$match->id}");
+        Log::info("Saved Match: {$matchType} - {$roundName} - ID: {$match->id} - Status: {$status} - Ret: {$retiredSide}");
 
         // 8. Parse and Save Sets
         preg_match('/<div style="color:#999;margin-top:5px">\s*([\d\-\,\s]+)\s*(?:Retired|Walkover)?<\/div>/', $html, $setsMatch);
@@ -347,6 +358,9 @@ class TournamentSpiderService
                 if (!empty($cleanName)) {
                     $name = $cleanName;
                 }
+            } else {
+                 // Log missing player name for existing sid (rare but possible if link format changes)
+                 $this->logError('player', null, 'missing_name', "sid:{$sid}", "Could not extract name for sid {$sid}", ['html' => substr($html, 0, 200)]);
             }
             
             $players[] = [
@@ -375,6 +389,12 @@ class TournamentSpiderService
                     'handedness' => 'RIGHT'
                 ]
             );
+            
+            if ($player->wasRecentlyCreated) {
+                // Log that we created a temporary player record
+                 $this->logError('player', null, 'temp_player_created', "sid:{$pData['sid']}", "Created temp player record: {$pData['name']}");
+            }
+
             $playerIds[] = $player->id;
         }
 
@@ -384,7 +404,10 @@ class TournamentSpiderService
         }
 
         // Double Match
-        if (count($playerIds) < 2) return null;
+        if (count($playerIds) < 2) {
+             $this->logError('match', null, 'missing_doubles_partner', "match_type:{$matchType}", "Found less than 2 players for doubles");
+            return null;
+        }
         
         $id1 = $playerIds[0];
         $id2 = $playerIds[1];
@@ -449,9 +472,25 @@ class TournamentSpiderService
 
         return $data;
     }
-    
+
     private function parseDate(string $dateStr): ?string
     {
         return null;
+    }
+
+    private function logError($type, $url, $errorType, $relatedId, $message, $payload = null)
+    {
+        try {
+            SpiderLog::create([
+                'spider_type' => $type,
+                'target_url' => $url,
+                'error_type' => $errorType,
+                'related_id' => $relatedId,
+                'message' => $message,
+                'payload' => $payload
+            ]);
+        } catch (\Exception $e) {
+            Log::error("Failed to write spider log: " . $e->getMessage());
+        }
     }
 }

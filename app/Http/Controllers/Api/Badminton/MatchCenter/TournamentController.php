@@ -25,8 +25,12 @@ class TournamentController extends Controller
             $pageNo = $request->input('pageNo', 1);
             $name = $request->input('name', '');
             $grade = $request->input('grade', '');
+            $year = $request->input('year', '');
+            
+            // 当有year参数时，默认按时间正序；否则倒序
+            $defaultSortOrder = !empty($year) ? 'asc' : 'desc';
             $sortBy = $request->input('sort_by', 'start_date'); // 默认按开始时间排序
-            $sortOrder = $request->input('sort_order', 'desc');
+            $sortOrder = $request->input('sort_order', $defaultSortOrder);
 
             $query = Tournament::query();
 
@@ -38,6 +42,11 @@ class TournamentController extends Controller
             // 筛选级别
             if (!empty($grade)) {
                 $query->where('grade', $grade);
+            }
+
+            // 筛选年份
+            if (!empty($year)) {
+                $query->whereYear('start_date', $year);
             }
 
             // 排序

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
+    <head>
+        <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>Badminton Match Center</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
+        <style>
         body { font-family: 'Inter', sans-serif; }
         /* Hide scrollbar for chrome/safari/opera */
         .no-scrollbar::-webkit-scrollbar {
@@ -16,9 +16,9 @@
         .no-scrollbar {
           -ms-overflow-style: none;  /* IE and Edge */
           scrollbar-width: none;  /* Firefox */
-        }
-    </style>
-</head>
+            }
+        </style>
+    </head>
 <body class="bg-gray-50 text-gray-800">
 
     <div class="container mx-auto px-4 py-6 md:py-8 max-w-5xl">
@@ -27,7 +27,7 @@
             <div class="bg-white rounded-xl shadow-sm p-4 md:p-6 mb-6 md:mb-8 flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6">
                 @if($tournament->logo_url)
                     <img src="{{ $tournament->logo_url }}" alt="{{ $tournament->name }}" class="w-20 h-20 md:w-24 md:h-24 object-contain rounded-lg bg-gray-50 p-2 border border-gray-100">
-                @else
+                    @else
                     <div class="w-20 h-20 md:w-24 md:h-24 bg-gray-200 rounded-lg flex items-center justify-center text-gray-400 text-xs">
                         No Logo
                     </div>
@@ -72,7 +72,7 @@
                         </button>
                     @endforeach
                 </div>
-            </div>
+                            </div>
 
             <!-- Matches List -->
             <div>
@@ -86,16 +86,25 @@
                                         <div class="flex items-center">
                                             <span class="font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded mr-2">{{ $match->match_type }}</span>
                                             <span>{{ $match->round_name }}</span>
-                                        </div>
-                                        <div class="text-right">
+                                </div>
+                                        <div class="flex items-center space-x-2">
+                                            <!-- Status Badges -->
+                                            @if($match->status == 3) 
+                                                <!-- Walkover -->
+                                                <span class="bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-semibold">Walkover</span>
+                                            @elseif($match->status == 2)
+                                                <!-- Retired -->
+                                                <span class="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-semibold">Retired</span>
+                                            @endif
+
                                             @if($match->duration_minutes)
-                                                <span class="flex items-center">
+                                                <span class="flex items-center ml-2">
                                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                                     {{ $match->duration_minutes }}m
                                                 </span>
                                             @endif
-                                        </div>
-                                    </div>
+                            </div>
+                        </div>
 
                                     <!-- Match Content -->
                                     <div class="flex flex-col md:flex-row items-center justify-between relative">
@@ -110,14 +119,14 @@
                                                 @else
                                                     <div class="text-sm md:text-base font-medium {{ $match->winner_side == 'A' ? 'text-gray-900 font-bold' : 'text-gray-600' }}">
                                                         {{ $match->teamA->player1->name_cn ?? 'P1' }} <span class="text-gray-400">/</span> {{ $match->teamA->player2->name_cn ?? 'P2' }}
-                                                    </div>
+                            </div>
                                                 @endif
-                                            </div>
+                                </div>
                                             <!-- Mobile Score A -->
                                             <div class="md:hidden font-bold text-lg {{ $match->winner_side == 'A' ? 'text-blue-600' : 'text-gray-400' }} w-8 text-center">
                                                 {{ $match->score_a_sets }}
-                                            </div>
-                                        </div>
+                            </div>
+                        </div>
 
                                         <!-- Desktop Scores (Center) -->
                                         <div class="mx-4 md:mx-6 flex flex-col items-center w-full md:w-auto order-3 md:order-2 mt-2 md:mt-0 border-t md:border-t-0 border-gray-100 pt-2 md:pt-0">
@@ -125,8 +134,8 @@
                                                 <span class="{{ $match->winner_side == 'A' ? 'text-blue-600' : 'text-gray-400' }}">{{ $match->score_a_sets }}</span>
                                                 <span class="text-gray-200 text-xl">:</span>
                                                 <span class="{{ $match->winner_side == 'B' ? 'text-blue-600' : 'text-gray-400' }}">{{ $match->score_b_sets }}</span>
-                                            </div>
-                                            
+                            </div>
+
                                             <!-- Set Scores -->
                                             <div class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs md:text-sm text-gray-500">
                                                 @foreach($match->sets as $set)
@@ -134,35 +143,40 @@
                                                         <span class="{{ $set->winner_side == 'A' ? 'font-bold text-gray-800' : '' }}">{{ $set->score_a }}</span>
                                                         <span class="text-gray-300">-</span>
                                                         <span class="{{ $set->winner_side == 'B' ? 'font-bold text-gray-800' : '' }}">{{ $set->score_b }}</span>
-                                                    </div>
+                                </div>
                                                 @endforeach
-                                            </div>
+                        </div>
 
-                                            @if($match->retired_side)
+                                            <!-- Status Info (Who retired/walkover) -->
+                                            @if($match->status == 2 && $match->retired_side)
                                                 <div class="text-[10px] text-red-500 mt-1 font-semibold border border-red-100 bg-red-50 px-1.5 rounded">
-                                                    Ret. ({{ $match->retired_side }})
+                                                    {{ $match->retired_side == 'A' ? 'Player A' : 'Player B' }} Retired
+                                                </div>
+                                            @elseif($match->status == 3 && $match->retired_side)
+                                                <div class="text-[10px] text-yellow-600 mt-1 font-semibold border border-yellow-100 bg-yellow-50 px-1.5 rounded">
+                                                    {{ $match->retired_side == 'A' ? 'Player A' : 'Player B' }} Walkover
                                                 </div>
                                             @endif
-                                        </div>
+                            </div>
 
                                         <!-- Player/Team B -->
                                         <div class="flex-1 w-full flex items-center justify-between md:justify-start md:space-x-4 order-2 md:order-3">
                                             <!-- Mobile Score B -->
                                             <div class="md:hidden font-bold text-lg {{ $match->winner_side == 'B' ? 'text-blue-600' : 'text-gray-400' }} w-8 text-center">
                                                 {{ $match->score_b_sets }}
-                                            </div>
+                                </div>
                                             <div class="text-right md:text-left flex-1">
                                                 @if($match->match_type == 'MS' || $match->match_type == 'WS')
                                                     <div class="text-sm md:text-base font-medium {{ $match->winner_side == 'B' ? 'text-gray-900 font-bold' : 'text-gray-600' }}">
                                                         {{ $match->playerB->name_cn ?? 'Unknown' }}
-                                                    </div>
+                            </div>
                                                 @else
                                                     <div class="text-sm md:text-base font-medium {{ $match->winner_side == 'B' ? 'text-gray-900 font-bold' : 'text-gray-600' }}">
                                                         {{ $match->teamB->player1->name_cn ?? 'P1' }} <span class="text-gray-400">/</span> {{ $match->teamB->player2->name_cn ?? 'P2' }}
-                                                    </div>
+                        </div>
                                                 @endif
-                                            </div>
-                                        </div>
+                    </div>
+                </div>
 
                                     </div>
                                 </div>
@@ -184,7 +198,7 @@
                 </div>
             </div>
         @endif
-    </div>
+        </div>
 
     <script>
         function switchTab(id) {
@@ -218,5 +232,5 @@
         });
     </script>
 
-</body>
+    </body>
 </html>
